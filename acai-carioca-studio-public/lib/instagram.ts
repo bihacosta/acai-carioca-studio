@@ -116,7 +116,7 @@ export async function getProfile(token: string): Promise<{ id: string; username:
   throw new HttpError(400, "No Instagram account was shared. Connect again and pick the Instagram account in the Meta window." + (lastError ? ` (${lastError})` : ""));
 }
 
-type IgMedia = { id: string; caption?: string; media_type: string; media_product_type?: string; media_url?: string; thumbnail_url?: string; permalink?: string; timestamp?: string; like_count?: number; comments_count?: number };
+type IgMedia = { id: string; caption?: string; media_type: string; media_product_type?: string; media_url?: string; thumbnail_url?: string; permalink?: string; timestamp?: string; like_count?: number; comments_count?: number; is_shared_to_feed?: boolean };
 
 async function insightsFor(m: IgMedia, token: string) {
   const tries = ["reach,views,saved,shares", "reach,saved,shares", "reach"];
@@ -133,7 +133,7 @@ async function insightsFor(m: IgMedia, token: string) {
 
 /** Latest published posts with their numbers (runs a few requests at a time). */
 export async function fetchMedia(igUserId: string, token: string, limit = 30) {
-  const fields = "id,caption,media_type,media_product_type,media_url,thumbnail_url,permalink,timestamp,like_count,comments_count";
+  const fields = "id,caption,media_type,media_product_type,media_url,thumbnail_url,permalink,timestamp,like_count,comments_count,is_shared_to_feed";
   const out = await igJson(await fetch(`${GRAPH}/${igUserId}/media?fields=${fields}&limit=${limit}&access_token=${encodeURIComponent(token)}`));
   const media: IgMedia[] = out.data || [];
   const results: (IgMedia & { insights: Record<string, number> })[] = [];
@@ -163,10 +163,15 @@ export async function syncWorkspace(supabase: SupabaseClient, workspaceId: strin
       workspace_id: workspaceId, ig_id: m.id, caption: m.caption || null, media_type: m.media_type, product_type: m.media_product_type || null,
       media_url: m.media_url || null, thumbnail_url: m.thumbnail_url || null, permalink: m.permalink || null, posted_at: m.timestamp || null,
       like_count: m.like_count ?? null, comments_count: m.comments_count ?? null,
-      reach: m.insights.reach ?? null, views: m.insights.views ?? null, saves: m.insights.saved ?? null, shares: m.insights.shares ?? null, synced_at: now
+      reach: m.insights.reach ?? null, views: m.insights.views ?? null, saves: m.insights.saved ?? null, shares: m.insights.shares ?? null, synced_at: now,
+      // Reels only: false means it is not on the profile grid (e.g. a trial reel).
+      shared_to_feed: m.media_product_type === "REELS" && typeof m.is_shared_to_feed === "boolean" ? m.is_shared_to_feed : null
     }));
     if (rows.length) {
-      const { error: upErr } = await supabase.from("instagram_media").upsert(rows, { onConflict: "workspace_id,ig_id" });
+      let { error: upErr } = await supabase.from("instagram_media").upsert(rows, { onConflict: "workspace_id,ig_id" });
+      // Database not updated yet (no shared_to_feed column): save everything else.
+      if (upErr && /shared_to_feed/.test(upErr.message))
+        ({ error: upErr } = await supabase.from("instagram_media").upsert(rows.map(({ shared_to_feed, ...r }) => r), { onConflict: "workspace_id,ig_id" }));
       if (upErr) throw new HttpError(403, upErr.message);
     }
     await supabase.from("instagram_connections").update({ last_synced_at: now, last_error: null }).eq("workspace_id", workspaceId);
