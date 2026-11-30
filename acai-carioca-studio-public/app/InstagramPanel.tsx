@@ -7,7 +7,7 @@ import { Instagram, RefreshCw, Heart, MessageCircle, Eye, Bookmark, Send, Extern
 type Connection = { username: string | null; profile_picture_url: string | null; account_type: string | null; connected_at: string; last_synced_at: string | null; last_error: string | null };
 type Media = {
   ig_id: string; caption: string | null; media_type: string | null; product_type: string | null; media_url: string | null; thumbnail_url: string | null;
-  permalink: string | null; posted_at: string | null; like_count: number | null; comments_count: number | null; reach: number | null; views: number | null; saves: number | null; shares: number | null;
+  permalink: string | null; posted_at: string | null; like_count: number | null; comments_count: number | null; reach: number | null; views: number | null; saves: number | null; shares: number | null; shared_to_feed?: boolean | null;
 };
 
 const fmt = (n: number | null | undefined) => n == null ? "–" : n >= 10000 ? `${(n / 1000).toFixed(n >= 100000 ? 0 : 1)}k` : n.toLocaleString("en-US");
@@ -40,7 +40,7 @@ export default function InstagramPanel({ workspaceId, clientName, canConnect, ca
     if (!supabase) return;
     const [{ data: c }, { data: m }] = await Promise.all([
       supabase.from("instagram_connections").select("username,profile_picture_url,account_type,connected_at,last_synced_at,last_error").eq("workspace_id", workspaceId).maybeSingle(),
-      supabase.from("instagram_media").select("ig_id,caption,media_type,product_type,media_url,thumbnail_url,permalink,posted_at,like_count,comments_count,reach,views,saves,shares").eq("workspace_id", workspaceId).order("posted_at", { ascending: false })
+      supabase.from("instagram_media").select("*").eq("workspace_id", workspaceId).order("posted_at", { ascending: false })
     ]);
     setConn((c as Connection) || null);
     setMedia((m || []) as Media[]);
@@ -92,6 +92,9 @@ export default function InstagramPanel({ workspaceId, clientName, canConnect, ca
     setBusy(""); setConfirmOff(false); load();
   }
 
+  // Trial reels (and Reels-tab-only reels) are not on the profile grid: show them apart.
+  const offGrid = useMemo(() => media.filter(m => m.product_type === "REELS" && m.shared_to_feed === false), [media]);
+  const onGrid = useMemo(() => media.filter(m => !(m.product_type === "REELS" && m.shared_to_feed === false)), [media]);
   const last30 = useMemo(() => media.filter(m => m.posted_at && Date.now() - new Date(m.posted_at).getTime() < 30 * 86400 * 1000), [media]);
   const totals = useMemo(() => {
     const sum = (k: keyof Media) => last30.reduce((a, m) => a + (Number(m[k]) || 0), 0);
@@ -99,6 +102,31 @@ export default function InstagramPanel({ workspaceId, clientName, canConnect, ca
     const best = [...last30].sort((a, b) => ((b.like_count || 0) + (b.comments_count || 0) + (b.saves || 0) + (b.shares || 0)) - ((a.like_count || 0) + (a.comments_count || 0) + (a.saves || 0) + (a.shares || 0)))[0];
     return { posts: last30.length, likes: sum("like_count"), comments: sum("comments_count"), avgReach: reachOnes.length ? Math.round(sum("reach") / reachOnes.length) : null, best };
   }, [last30]);
+
+  const card = (m: Media, trial = false) => {
+    const src = m.media_type === "VIDEO" ? (m.thumbnail_url || m.media_url) : (m.media_url || m.thumbnail_url);
+    const isBest = !trial && totals.best?.ig_id === m.ig_id && totals.posts > 2;
+    return <a key={m.ig_id} className="igCard" href={m.permalink || undefined} target="_blank" rel="noreferrer">
+      <div className="igThumb">
+        {src ? <img src={src} alt="" loading="lazy" /> : <Instagram size={22} />}
+        {m.media_type === "VIDEO" && <span className="igType"><Play size={13} /></span>}
+        {m.media_type === "CAROUSEL_ALBUM" && <span className="igType"><Images size={13} /></span>}
+        {isBest && <span className="igBest">Top post</span>}
+        {trial && <span className="igBest igTrial">Trial</span>}
+      </div>
+      <div className="igBody">
+        <small>{m.posted_at ? new Date(m.posted_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : ""} {m.product_type === "REELS" ? "· Reel" : m.media_type === "CAROUSEL_ALBUM" ? "· Carousel" : "· Post"}<ExternalLink size={11} /></small>
+        {m.caption && <p>{m.caption}</p>}
+        <div className="igNums">
+          <span title="Likes"><Heart size={13} /> {fmt(m.like_count)}</span>
+          <span title="Comments"><MessageCircle size={13} /> {fmt(m.comments_count)}</span>
+          <span title={m.views != null ? "Views" : "Reach"}><Eye size={13} /> {fmt(m.views ?? m.reach)}</span>
+          {m.saves != null && <span title="Saves"><Bookmark size={13} /> {fmt(m.saves)}</span>}
+          {m.shares != null && <span title="Shares"><Send size={13} /> {fmt(m.shares)}</span>}
+        </div>
+      </div>
+    </a>;
+  };
 
   if (loading || busy === "finish") return <p className="muted">{busy === "finish" ? "Connecting Instagram…" : "Loading Instagram…"}</p>;
 
@@ -136,30 +164,14 @@ export default function InstagramPanel({ workspaceId, clientName, canConnect, ca
 
       {media.length === 0 ? <div className="empty"><Images size={28} /><h3>No posts yet.</h3><p>Published posts show up here after a sync.</p></div> :
         <div className="igGrid">
-          {media.map(m => {
-            const src = m.media_type === "VIDEO" ? (m.thumbnail_url || m.media_url) : (m.media_url || m.thumbnail_url);
-            const isBest = totals.best?.ig_id === m.ig_id && totals.posts > 2;
-            return <a key={m.ig_id} className="igCard" href={m.permalink || undefined} target="_blank" rel="noreferrer">
-              <div className="igThumb">
-                {src ? <img src={src} alt="" loading="lazy" /> : <Instagram size={22} />}
-                {m.media_type === "VIDEO" && <span className="igType"><Play size={13} /></span>}
-                {m.media_type === "CAROUSEL_ALBUM" && <span className="igType"><Images size={13} /></span>}
-                {isBest && <span className="igBest">Top post</span>}
-              </div>
-              <div className="igBody">
-                <small>{m.posted_at ? new Date(m.posted_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : ""} {m.product_type === "REELS" ? "· Reel" : m.media_type === "CAROUSEL_ALBUM" ? "· Carousel" : "· Post"}<ExternalLink size={11} /></small>
-                {m.caption && <p>{m.caption}</p>}
-                <div className="igNums">
-                  <span title="Likes"><Heart size={13} /> {fmt(m.like_count)}</span>
-                  <span title="Comments"><MessageCircle size={13} /> {fmt(m.comments_count)}</span>
-                  <span title={m.views != null ? "Views" : "Reach"}><Eye size={13} /> {fmt(m.views ?? m.reach)}</span>
-                  {m.saves != null && <span title="Saves"><Bookmark size={13} /> {fmt(m.saves)}</span>}
-                  {m.shares != null && <span title="Shares"><Send size={13} /> {fmt(m.shares)}</span>}
-                </div>
-              </div>
-            </a>;
-          })}
+          {onGrid.map(m => card(m))}
         </div>}
+
+      {offGrid.length > 0 && <section className="igTrials">
+        <h3>Trial reels <small>· {offGrid.length}</small></h3>
+        <p className="muted">Reels that aren’t on the profile grid: trial reels shown only to non-followers, or reels shared only to the Reels tab. Once a trial is shared with everyone, it moves to the grid on the next sync.</p>
+        <div className="igGrid">{offGrid.map(m => card(m, true))}</div>
+      </section>}
     </div>
   );
 }
