@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { DndContext, DragOverlay, MouseSensor, TouchSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { Mail, CheckSquare, CalendarDays } from "lucide-react";
 import { thumbOf, framing, type FeedPost } from "./FeedGrid";
+import { holidaysOn } from "@/lib/holidays";
 
 type CalPost = FeedPost & { status: string };
 type CalTask = { id: string; title: string; status: string; due_date: string | null };
@@ -58,6 +59,7 @@ export default function CalendarBoard({ month, posts, tasks, emails = [], canEdi
   const dayPosts = posts.filter(p => p.publish_date === selected);
   const dayEmails = emails.filter(m => m.send_date === selected);
   const dayTasks = tasks.filter(t => t.due_date === selected);
+  const dayHolidays = holidaysOn(selected);
   const selectedLabel = new Date(selected + "T12:00:00").toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
 
   function end(e: DragEndEvent) {
@@ -78,12 +80,14 @@ export default function CalendarBoard({ month, posts, tasks, emails = [], canEdi
           {Array.from({ length: days }, (_, i) => {
             const date = `${month}-${String(i + 1).padStart(2, "0")}`;
             const dp = posts.filter(p => p.publish_date === date), de = emails.filter(m => m.send_date === date), dt = tasks.filter(t => t.due_date === date);
-            const marks = [...dp.map(p => ({ k: "p" + p.id, cls: "post " + statusDot(p.status), src: thumbOf(p), pos: framing(p) })), ...de.map(m => ({ k: "e" + m.id, cls: "email" + (m.status === "Sent" ? " done" : ""), src: "", pos: "" })), ...dt.map(t => ({ k: "t" + t.id, cls: "task" + (t.status === "Done" ? " done" : ""), src: "", pos: "" }))];
+            const hol = holidaysOn(date);
+            const marks = [...hol.map(h => ({ k: "h" + h.name, cls: "holiday " + h.kind, src: "", pos: "" })), ...dp.map(p => ({ k: "p" + p.id, cls: "post " + statusDot(p.status), src: thumbOf(p), pos: framing(p) })), ...de.map(m => ({ k: "e" + m.id, cls: "email" + (m.status === "Sent" ? " done" : ""), src: "", pos: "" })), ...dt.map(t => ({ k: "t" + t.id, cls: "task" + (t.status === "Done" ? " done" : ""), src: "", pos: "" }))];
             return <Day key={date} date={date} day={i + 1} today={date === todayISO} selected={date === selected} onSelect={() => setPicked(date)}>
               {marks.length > 0 && <span className="dayMarks" aria-label={`${marks.length} item${marks.length === 1 ? "" : "s"}`}>
                 {marks.slice(0, 3).map(m => m.src ? <img key={m.k} className={"markThumb " + m.cls} src={m.src} alt="" style={{ objectPosition: m.pos }} /> : <i key={m.k} className={"markDot " + m.cls} />)}
                 {marks.length > 3 && <small>+{marks.length - 3}</small>}
               </span>}
+              {hol.map(h => <span key={h.name} className={"dayHoliday " + h.kind} title={h.kind === "holiday" ? `US holiday: ${h.name}` : h.name}>{h.name}</span>)}
               {dp.map(p => <DayPost key={p.id} post={p} canEdit={canEdit} onOpen={() => onOpen(p)} />)}
               {emails.filter(m => m.send_date === date).map(m => <button key={m.id} type="button" className={"dayEmail" + (m.status === "Sent" ? " done" : "")} onClick={onEmailClick} title={`Email: ${m.subject || m.title} · ${m.status}`}>
                 <span><Mail size={10} /> {m.subject || m.title}</span><small>Email · {m.status}</small></button>)}
@@ -95,6 +99,7 @@ export default function CalendarBoard({ month, posts, tasks, emails = [], canEdi
       </div>
       <section className="dayAgenda" aria-label={`Plan for ${selectedLabel}`}>
         <h3>{selectedLabel}</h3>
+        {dayHolidays.map(h => <p key={h.name} className={"agendaHoliday " + h.kind}>{h.name}{h.kind === "holiday" ? " · US holiday" : ""}</p>)}
         {dayPosts.length + dayEmails.length + dayTasks.length === 0 ? <p className="agendaEmpty"><CalendarDays size={16} /> Nothing planned for this day.</p> : <ul>
           {dayPosts.map(p => { const src = thumbOf(p); return <li key={p.id}><button type="button" className={"agendaItem" + statusClass(p.status)} onClick={() => onOpen(p)}>
             {src ? <img src={src} alt="" style={{ objectPosition: framing(p) }} /> : <span className="agendaIcon" />}
