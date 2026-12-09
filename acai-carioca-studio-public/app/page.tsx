@@ -315,6 +315,11 @@ export default function Home() {
     if(id===workspaceId&&data)setProfile(p=>({...p,title:p.title||data.name,avatar_url:p.avatar_url||data.logo_url}));
     loadClientProfiles(clients.map(c=>c.id));
   }
+  async function reloadTasks(){
+    if(!supabase||!workspaceId)return;
+    const {data}=await supabase.from("tasks").select("*").eq("workspace_id",workspaceId).order("sort_order",{ascending:true}).order("created_at",{ascending:false});
+    if(data)setTasks(data as Task[]);
+  }
   async function loadEmails(ws?:string){
     if(!supabase)return;
     const id=ws||workspaceId;if(!id)return;
@@ -882,7 +887,7 @@ export default function Home() {
           </>}
           {view==="email"&&workspaceId&&<EmailPlanner clientName={currentClient?.name||"Your brand"} clientLogo={currentClient?.logo_url||null} voiceRules={currentClient?.voice_rules||[]} emails={emails} workspaceId={workspaceId} userId={session.user.id} canEdit={!isApprover} canDelete={canManage} onChanged={msg=>{loadEmails();setNotice(msg);}} onOpenApprovals={()=>setView("approvals")}/>}
           {view==="bio"&&!isApprover&&workspaceId&&<LinkInBioEditor clientName={currentClient?.name||""} clientLogo={currentClient?.logo_url||null} workspaceId={workspaceId} userId={session.user.id} onNotice={setNotice} onProfileChange={()=>loadProfile(workspaceId)}/>}
-          {view==="plan"&&workspaceId&&<AnnualPlan workspaceId={workspaceId} userId={session.user.id} clientName={currentClient?.name||"this client"} canEdit={role==="owner"||role==="admin"||role==="editor"} onNotice={setNotice}/>}
+          {view==="plan"&&workspaceId&&<AnnualPlan workspaceId={workspaceId} userId={session.user.id} clientName={currentClient?.name||"this client"} canEdit={role==="owner"||role==="admin"||role==="editor"} onNotice={setNotice} onTasksChanged={reloadTasks}/>}
           {view==="brand"&&workspaceId&&<BrandKit workspaceId={workspaceId} userId={session.user.id} clientName={currentClient?.name||"This client"} profile={clientProfiles[workspaceId]||null} canAdd={role==="owner"||role==="admin"||role==="editor"} canManage={canManage} onEditDetails={currentClient?()=>setStudio({client:currentClient}):undefined} onNotice={setNotice}/>}
           {view==="library"&&<><div className="sectionHead"><div><h2>All your content</h2></div><div className="search"><Search size={15}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search content"/></div></div>
             {!isApprover&&filtered.length>0&&<div className={"bulkBar"+(selected.length?" active":"")}>
