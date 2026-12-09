@@ -1174,3 +1174,27 @@ input.apName:focus,textarea.apNotes:focus{box-shadow:0 1px 0 var(--wine2)}
   .apPrio{grid-column:3;grid-row:1}
   .apRemove{grid-column:3;grid-row:2;opacity:1}
 }
+
+/* Calendar: dates from the Annual plan, coloured by type */
+:root{--kHoliday:#651321;--kHolidayBg:#f6e4e5;--kCommercial:#b07a1e;--kCommercialBg:#fbefd2;--kEditorial:#5f713f;--kEditorialBg:#e8eedf}
+button.dayHoliday,button.dayLead{border:0;width:100%;text-align:left;cursor:pointer;font-family:var(--ui)}
+.dayHoliday.kHoliday{background:var(--kHolidayBg);color:var(--kHoliday);font-weight:600;padding:3px 6px}
+.dayHoliday.kCommercial{background:var(--kCommercialBg);color:var(--kCommercial);font-weight:600;padding:3px 6px}
+.dayHoliday.kEditorial{background:var(--kEditorialBg);color:var(--kEditorial);font-weight:600;padding:3px 6px}
+.dayHoliday.prioC{opacity:.55}
+.dayHoliday.prioA{box-shadow:inset 0 0 0 1px currentColor}
+.dayHoliday b{display:inline-grid;place-items:center;width:14px;height:14px;border-radius:50%;background:currentColor;margin-right:4px;vertical-align:-2px}
+.dayHoliday b{font-size:0}.dayHoliday b::after{content:"A";font:700 8.5px var(--ui);color:#fff}
+.dayLead{display:block;margin-top:5px;padding:3px 6px;border-radius:6px;background:transparent;border:1px dashed currentColor!important;font:500 10px/1.25 var(--ui);overflow-wrap:anywhere}
+.dayLead small{display:block;font:600 8.5px var(--ui);letter-spacing:.08em;text-transform:uppercase;opacity:.8}
+.dayLead.kHoliday{color:var(--kHoliday)}.dayLead.kCommercial{color:var(--kCommercial)}.dayLead.kEditorial{color:var(--kEditorial)}
+.markDot.holiday.kHoliday{background:var(--kHoliday);box-shadow:none}.markDot.holiday.kCommercial{background:var(--kCommercial);box-shadow:none}.markDot.holiday.kEditorial{background:var(--kEditorial);box-shadow:none}
+.markDot.holiday.lead{background:transparent!important}.markDot.holiday.lead.kHoliday{box-shadow:inset 0 0 0 1.5px var(--kHoliday)}.markDot.holiday.lead.kCommercial{box-shadow:inset 0 0 0 1.5px var(--kCommercial)}.markDot.holiday.lead.kEditorial{box-shadow:inset 0 0 0 1.5px var(--kEditorial)}
+.agendaHoliday{cursor:pointer;display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.agendaHoliday small{font:500 11px var(--ui);opacity:.75}
+.agendaHoliday.kHoliday{background:var(--kHolidayBg);color:var(--kHoliday);padding:8px 12px}
+.agendaHoliday.kCommercial{background:var(--kCommercialBg);color:var(--kCommercial);padding:8px 12px}
+.agendaHoliday.kEditorial{background:var(--kEditorialBg);color:var(--kEditorial);padding:8px 12px}
+.agendaHoliday.lead{background:transparent;border:1px dashed currentColor}
+@media(max-width:760px){.calendar .dayLead{display:none}}
+.dayHoliday.prioA{display:flex;align-items:center;gap:4px}.dayHoliday.prioA b{flex:0 0 14px;margin:0}

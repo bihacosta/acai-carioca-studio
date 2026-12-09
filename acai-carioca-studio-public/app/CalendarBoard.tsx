@@ -5,7 +5,46 @@ import { createPortal } from "react-dom";
 import { DndContext, DragOverlay, MouseSensor, TouchSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { Mail, CheckSquare, CalendarDays } from "lucide-react";
 import { thumbOf, framing, type FeedPost } from "./FeedGrid";
-import { holidaysOn } from "@/lib/holidays";
+import { usHolidays } from "@/lib/holidays";
+import { supabase } from "@/lib/supabase";
+import { PRODUCTION_WEEKS, PROMOTION_WEEKS, shift } from "./AnnualPlan";
+
+// A date from the client's Annual plan (or the standard US list when there is no plan for that year),
+// plus "start production" and "start promotion" reminders for priority A dates.
+type PlanKind = "Holiday" | "Commercial" | "Editorial";
+type CalDate = { key: string; date: string; name: string; kind: PlanKind; priority: string | null; lead?: "Production" | "Promotion" };
+type PlanRow = { id: string; date: string; name: string; kind: PlanKind; priority: string | null };
+
+function usePlanDates(workspaceId: string | undefined, month: string) {
+  const year = Number(month.slice(0, 4));
+  const [rows, setRows] = useState<{ year: number; list: PlanRow[] } | null>(null);
+  useEffect(() => {
+    if (!supabase || !workspaceId) { setRows({ year, list: [] }); return; }
+    let live = true;
+    // This year plus the start of next year: early-next-year A dates have their reminders in this year.
+    supabase.from("annual_plan").select("id,date,name,kind,priority").eq("workspace_id", workspaceId)
+      .gte("date", `${year}-01-01`).lte("date", `${year + 1}-02-28`).order("date")
+      .then(({ data }: any) => { if (live) setRows({ year, list: (data || []) as PlanRow[] }); });
+    return () => { live = false; };
+  }, [workspaceId, year]);
+
+  const list = rows?.year === year ? rows.list : [];
+  const hasPlan = list.some(r => r.date.startsWith(String(year)));
+  const out: CalDate[] = [];
+  if (hasPlan) {
+    list.forEach(r => {
+      if (r.name.trim()) out.push({ key: r.id, date: r.date, name: r.name, kind: r.kind, priority: r.priority });
+      if (r.priority === "A") {
+        out.push({ key: r.id + "p", date: shift(r.date, -7 * PRODUCTION_WEEKS), name: r.name || "Campaign", kind: r.kind, priority: "A", lead: "Production" });
+        out.push({ key: r.id + "m", date: shift(r.date, -7 * PROMOTION_WEEKS), name: r.name || "Campaign", kind: r.kind, priority: "A", lead: "Promotion" });
+      }
+    });
+  } else if (rows) {
+    usHolidays(year).forEach(h => out.push({ key: h.date + h.name, date: h.date, name: h.name, kind: h.kind === "holiday" ? "Holiday" : "Commercial", priority: null }));
+  }
+  return { on: (date: string) => out.filter(d => d.date === date), hasPlan };
+}
+
 
 type CalPost = FeedPost & { status: string };
 type CalTask = { id: string; title: string; status: string; due_date: string | null };
@@ -33,11 +72,13 @@ const statusDot = (s: string) => s === "Awaiting approval" ? "awaiting" : s === 
 
 type CalEmail = { id: string; title: string; subject: string | null; send_date: string | null; status: string };
 
-export default function CalendarBoard({ month, posts, tasks, emails = [], canEdit, onOpen, onMove, onTaskClick, onEmailClick }: {
-  month: string; posts: CalPost[]; tasks: CalTask[]; emails?: CalEmail[]; canEdit: boolean; onEmailClick?: () => void;
+export default function CalendarBoard({ month, posts, tasks, emails = [], canEdit, onOpen, onMove, onTaskClick, onEmailClick, workspaceId, onPlanClick }: {
+  month: string; posts: CalPost[]; tasks: CalTask[]; emails?: CalEmail[]; canEdit: boolean; onEmailClick?: () => void; workspaceId?: string; onPlanClick?: () => void;
   onOpen: (p: CalPost) => void; onMove: (postId: string, date: string) => void; onTaskClick: () => void;
 }) {
   const [activeId, setActiveId] = useState<string | null>(null);
+  const plan = usePlanDates(workspaceId, month);
+  const holidaysOn = plan.on;
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   const sensors = useSensors(
@@ -81,13 +122,15 @@ export default function CalendarBoard({ month, posts, tasks, emails = [], canEdi
             const date = `${month}-${String(i + 1).padStart(2, "0")}`;
             const dp = posts.filter(p => p.publish_date === date), de = emails.filter(m => m.send_date === date), dt = tasks.filter(t => t.due_date === date);
             const hol = holidaysOn(date);
-            const marks = [...hol.map(h => ({ k: "h" + h.name, cls: "holiday " + h.kind, src: "", pos: "" })), ...dp.map(p => ({ k: "p" + p.id, cls: "post " + statusDot(p.status), src: thumbOf(p), pos: framing(p) })), ...de.map(m => ({ k: "e" + m.id, cls: "email" + (m.status === "Sent" ? " done" : ""), src: "", pos: "" })), ...dt.map(t => ({ k: "t" + t.id, cls: "task" + (t.status === "Done" ? " done" : ""), src: "", pos: "" }))];
+            const marks = [...hol.map(h => ({ k: "h" + h.key, cls: "holiday k" + h.kind + (h.lead ? " lead" : ""), src: "", pos: "" })), ...dp.map(p => ({ k: "p" + p.id, cls: "post " + statusDot(p.status), src: thumbOf(p), pos: framing(p) })), ...de.map(m => ({ k: "e" + m.id, cls: "email" + (m.status === "Sent" ? " done" : ""), src: "", pos: "" })), ...dt.map(t => ({ k: "t" + t.id, cls: "task" + (t.status === "Done" ? " done" : ""), src: "", pos: "" }))];
             return <Day key={date} date={date} day={i + 1} today={date === todayISO} selected={date === selected} onSelect={() => setPicked(date)}>
               {marks.length > 0 && <span className="dayMarks" aria-label={`${marks.length} item${marks.length === 1 ? "" : "s"}`}>
                 {marks.slice(0, 3).map(m => m.src ? <img key={m.k} className={"markThumb " + m.cls} src={m.src} alt="" style={{ objectPosition: m.pos }} /> : <i key={m.k} className={"markDot " + m.cls} />)}
                 {marks.length > 3 && <small>+{marks.length - 3}</small>}
               </span>}
-              {hol.map(h => <span key={h.name} className={"dayHoliday " + h.kind} title={h.kind === "holiday" ? `US holiday: ${h.name}` : h.name}>{h.name}</span>)}
+              {hol.map(h => h.lead
+                ? <button key={h.key} type="button" className={"dayLead k" + h.kind} onClick={e => { e.stopPropagation(); onPlanClick?.(); }} title={`Start ${h.lead.toLowerCase()} for ${h.name}`}><small>{h.lead}</small>{h.name}</button>
+                : <button key={h.key} type="button" className={"dayHoliday k" + h.kind + (h.priority ? " prio" + h.priority : "")} onClick={e => { e.stopPropagation(); onPlanClick?.(); }} title={`${h.name} · ${h.kind}${h.priority ? " · Priority " + h.priority : ""}`}>{h.priority === "A" && <b>A</b>}{h.name}</button>)}
               {dp.map(p => <DayPost key={p.id} post={p} canEdit={canEdit} onOpen={() => onOpen(p)} />)}
               {emails.filter(m => m.send_date === date).map(m => <button key={m.id} type="button" className={"dayEmail" + (m.status === "Sent" ? " done" : "")} onClick={onEmailClick} title={`Email: ${m.subject || m.title} · ${m.status}`}>
                 <span><Mail size={10} /> {m.subject || m.title}</span><small>Email · {m.status}</small></button>)}
@@ -99,7 +142,7 @@ export default function CalendarBoard({ month, posts, tasks, emails = [], canEdi
       </div>
       <section className="dayAgenda" aria-label={`Plan for ${selectedLabel}`}>
         <h3>{selectedLabel}</h3>
-        {dayHolidays.map(h => <p key={h.name} className={"agendaHoliday " + h.kind}>{h.name}{h.kind === "holiday" ? " · US holiday" : ""}</p>)}
+        {dayHolidays.map(h => <p key={h.key} className={"agendaHoliday k" + h.kind + (h.lead ? " lead" : "")} onClick={onPlanClick}>{h.lead ? `Start ${h.lead.toLowerCase()}: ${h.name}` : h.name}<small>{h.lead ? "Priority A campaign" : h.kind + (h.priority ? " · Priority " + h.priority : "")}</small></p>)}
         {dayPosts.length + dayEmails.length + dayTasks.length === 0 ? <p className="agendaEmpty"><CalendarDays size={16} /> Nothing planned for this day.</p> : <ul>
           {dayPosts.map(p => { const src = thumbOf(p); return <li key={p.id}><button type="button" className={"agendaItem" + statusClass(p.status)} onClick={() => onOpen(p)}>
             {src ? <img src={src} alt="" style={{ objectPosition: framing(p) }} /> : <span className="agendaIcon" />}
