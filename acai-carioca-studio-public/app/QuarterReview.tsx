@@ -69,7 +69,7 @@ export default function QuarterReview({ workspaceId, userId, canEdit, onOpen, on
   return (
     <div className="qr">
       <div className="qrIntro">
-        <p className="apQuiet">From {pretty(today)} to {pretty(until)}: {rows.filter(r => r.priority === "A").length} A campaigns and {rows.filter(r => r.priority === "B").length} B dates. Go through them with every area: owner, brief, budget, stock and team.</p>
+        <p className="apQuiet">From {pretty(today)} to {pretty(until)}: {(n => `${n} A campaign${n === 1 ? "" : "s"}`)(rows.filter(r => r.priority === "A").length)} and {(n => `${n} B date${n === 1 ? "" : "s"}`)(rows.filter(r => r.priority === "B").length)}. Go through them with every area: owner, brief, budget, stock and team.</p>
         {canEdit && missingTasks && <button className="apCampaign" disabled={busy} onClick={createMissing}><ListChecks size={13} /> {busy ? "Adding…" : "Add the missing tasks to the To-do"}</button>}
       </div>
       <ul className="qrList">{rows.map(r => {
