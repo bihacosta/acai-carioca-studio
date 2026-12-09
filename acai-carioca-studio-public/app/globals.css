@@ -1080,3 +1080,16 @@ body{background:var(--bg);font-family:var(--ui);-webkit-font-smoothing:antialias
 .planPicker{display:flex;flex-direction:column;gap:10px;text-align:left;width:min(480px,100%);margin:6px auto 22px;background:var(--surface);border:1px solid var(--hair);border-radius:var(--r-md);padding:16px}
 .planGroup{display:flex;gap:10px;align-items:flex-start;cursor:pointer;color:var(--ink)}.planGroup input{margin-top:3px;accent-color:var(--wine)}.planGroup b{display:block;font-size:13px;color:var(--wine)}.planGroup small{font-size:11px;color:var(--muted)}
 .planPickerActions{display:flex;justify-content:flex-end;gap:8px;margin-top:4px}
+/* Annual plan: one colour per type (Holiday = wine, Commercial = gold, Editorial = sage) */
+.annualPlan{--kHoliday:#651321;--kHolidayBg:#f6e4e5;--kCommercial:#b07a1e;--kCommercialBg:#fbefd2;--kEditorial:#5f713f;--kEditorialBg:#e8eedf}
+.planTable tr.kindHoliday td:first-child{box-shadow:inset 4px 0 0 var(--kHoliday)}
+.planTable tr.kindCommercial td:first-child{box-shadow:inset 4px 0 0 var(--kCommercial)}
+.planTable tr.kindEditorial td:first-child{box-shadow:inset 4px 0 0 var(--kEditorial)}
+.planTable select.kindTag,.kindTag{display:inline-block;width:auto;border-radius:999px;padding:4px 10px;font-size:12px;font-weight:600;border:1px solid transparent}
+.kindTag.kindHoliday{background:var(--kHolidayBg);color:var(--kHoliday)}
+.kindTag.kindCommercial{background:var(--kCommercialBg);color:var(--kCommercial)}
+.kindTag.kindEditorial{background:var(--kEditorialBg);color:var(--kEditorial)}
+.planTable select.kindTag:hover,.planTable select.kindTag:focus{border-color:currentColor}
+.kindDot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:1px}
+.kindDot.kindHoliday{background:var(--kHoliday)}.kindDot.kindCommercial{background:var(--kCommercial)}.kindDot.kindEditorial{background:var(--kEditorial)}
+.filterChip.selected .kindDot{box-shadow:0 0 0 1.5px #fffaf1}
