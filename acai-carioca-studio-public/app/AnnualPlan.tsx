@@ -116,60 +116,78 @@ export default function AnnualPlan({ workspaceId, userId, clientName, canEdit, o
     </div>
   </div>;
 
+  const weekday = (iso: string) => new Date(iso + "T00:00:00Z").toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" });
+  const openPicker = (e: React.MouseEvent<HTMLInputElement>) => { try { e.currentTarget.showPicker?.(); } catch { /* older browsers open it on their own */ } };
+
   return (
     <div className="annualPlan">
-      <div className="todoToolbar">
-        <div className="planYear">
-          <button className="iconButton" aria-label="Previous year" onClick={() => setYear(y => y - 1)}><ChevronLeft size={16} /></button>
-          <b>{year}</b>
-          <button className="iconButton" aria-label="Next year" onClick={() => setYear(y => y + 1)}><ChevronRight size={16} /></button>
+      <header className="apHead">
+        <div className="apYear">
+          <button aria-label="Previous year" onClick={() => setYear(y => y - 1)}><ChevronLeft size={18} /></button>
+          <h2>{year}</h2>
+          <button aria-label="Next year" onClick={() => setYear(y => y + 1)}><ChevronRight size={18} /></button>
         </div>
-        <div className="todoFilters">
-          {(["all", "A", ...KINDS] as const).map(f => <button key={f} className={"filterChip" + (filter === f ? " selected" : "")} onClick={() => setFilter(f)}>{f !== "all" && f !== "A" && <i className={"kindDot kind" + f} />}{f === "all" ? "Everything" : f === "A" ? `Priority A (${counts.A})` : f}</button>)}
+        <nav className="apFilters" aria-label="Show">
+          {(["all", "A", ...KINDS] as const).map(f => <button key={f} className={filter === f ? "on" : ""} onClick={() => setFilter(f)}>
+            {f !== "all" && f !== "A" && <i className={"kindDot kind" + f} />}{f === "all" ? "Everything" : f === "A" ? `Priority A · ${counts.A}` : f}
+          </button>)}
+        </nav>
+        <div className="apActions">
+          {canEdit && rows && rows.length > 0 && <button onClick={() => setPicking(p => !p)}><CalendarRange size={14} /> Standard dates</button>}
+          {canEdit && <button onClick={() => addRow()}><Plus size={14} /> Add a date</button>}
+          <button disabled={!rows?.length} onClick={download}><Download size={14} /> Download</button>
         </div>
-        <div className="planActions">
-          {canEdit && rows && rows.length > 0 && <button className="secondary compact" onClick={() => setPicking(p => !p)}><CalendarRange size={15} /> Standard dates</button>}
-          {canEdit && <button className="secondary compact" onClick={() => addRow()}><Plus size={15} /> Add a line</button>}
-          <button className="secondary compact" disabled={!rows?.length} onClick={download}><Download size={15} /> Download</button>
-        </div>
-      </div>
+      </header>
 
-      {rows === null ? <p className="muted">Loading…</p>
-        : rows.length === 0 ? <div className="empty planEmpty">
-          <CalendarRange size={26} />
-          <h3>Plan {year} for {clientName}</h3>
+      {rows === null ? <p className="apQuiet">Loading…</p>
+        : rows.length === 0 ? <div className="apEmpty">
+          <p className="apEyebrow">{clientName}</p>
+          <h3>Plan <i>{year}</i></h3>
           <p>{canEdit ? "Start with the standard dates, then give each one a priority: A gets a full campaign, B a post or story, C is skipped." : "The team hasn't started this year's plan yet."}</p>
           {canEdit && picker}
         </div>
         : <>
           {picking && canEdit && picker}
-          {canEdit && counts.unrated > 0 && <p className="muted planHint">{counts.unrated} {counts.unrated === 1 ? "date has" : "dates have"} no priority yet. A gets a full campaign (production starts {PRODUCTION_WEEKS} weeks before, promotion {PROMOTION_WEEKS} weeks before), B a post or story, C is skipped.</p>}
+          {canEdit && counts.unrated > 0 && <p className="apQuiet apHint">{counts.unrated} {counts.unrated === 1 ? "date has" : "dates have"} no priority yet. <b>A</b> gets a full campaign, with production {PRODUCTION_WEEKS} weeks before and promotion {PROMOTION_WEEKS} weeks before. <b>B</b> gets a post or story. <b>C</b> is skipped.</p>}
           {MONTHS.map((label, m) => {
             const list = shown.filter(r => Number(r.date.slice(5, 7)) === m + 1);
             if (!list.length && filter !== "all") return null;
-            return <section className="planMonth" key={m}>
-              <div className="planMonthHead"><h3>{label}</h3>{canEdit && <button className="textButton" onClick={() => addRow(m)}><Plus size={13} /> Add</button>}</div>
-              {list.length === 0 ? <p className="columnEmpty">Nothing planned yet</p> :
-                <div className="overviewTable planTable"><table>
-                  <thead><tr><th>Date</th><th>Name</th><th>Type</th><th>Priority</th><th>Campaign notes</th>{canEdit && <th aria-label="Remove" />}</tr></thead>
-                  <tbody>{list.map(r => <tr key={r.id} className={"kind" + r.kind + (r.priority ? " prio" + r.priority : "")}>
-                    <td>{canEdit ? <input type="date" value={r.date} min={`${year}-01-01`} max={`${year}-12-31`} onChange={e => e.target.value && save(r.id, { date: e.target.value })} /> : pretty(r.date)}</td>
-                    <td className="planName">{canEdit
-                      ? <input defaultValue={r.name} placeholder="e.g. Summer menu launch" onBlur={e => e.target.value !== r.name && save(r.id, { name: e.target.value.trim() })} />
-                      : <b>{r.name}</b>}
-                      {r.priority === "A" && <small>Production from {pretty(shift(r.date, -7 * PRODUCTION_WEEKS))} · Promotion from {pretty(shift(r.date, -7 * PROMOTION_WEEKS))}</small>}
-                    </td>
-                    <td>{canEdit ? <select className={"kindTag kind" + r.kind} value={r.kind} onChange={e => save(r.id, { kind: e.target.value as Kind })}>{KINDS.map(k => <option key={k}>{k}</option>)}</select> : <span className={"kindTag kind" + r.kind}>{r.kind}</span>}</td>
-                    <td>{canEdit ? <select className="prioSelect" value={r.priority || ""} onChange={e => save(r.id, { priority: (e.target.value || null) as Priority })}><option value="">—</option><option>A</option><option>B</option><option>C</option></select> : (r.priority || "—")}</td>
-                    <td className="planNotes">{canEdit
-                      ? <input defaultValue={r.notes || ""} placeholder="Idea, offer, channels…" onBlur={e => (e.target.value.trim() || null) !== r.notes && save(r.id, { notes: e.target.value.trim() || null })} />
-                      : (r.notes || "")}</td>
-                    {canEdit && <td><button className="taskDelete" aria-label={`Remove ${r.name || "this line"}`} onClick={() => remove(r.id)}><Trash2 size={15} /></button></td>}
-                  </tr>)}</tbody>
-                </table></div>}
+            return <section className="apMonth" key={m}>
+              <div className="apMonthHead">
+                <span className="apMonthNo">{String(m + 1).padStart(2, "0")}</span>
+                <h3>{label}</h3>
+                <span className="apCount">{list.length ? plural(list.length) : ""}</span>
+                {canEdit && <button className="apAdd" onClick={() => addRow(m)} aria-label={`Add a date in ${label}`}><Plus size={15} /></button>}
+              </div>
+              {list.length === 0 ? <p className="apQuiet apNone">Nothing planned yet.</p> :
+                <ul className="apList">{list.map(r => <li key={r.id} className={"apRow kind" + r.kind + (r.priority ? " prio" + r.priority : "")}>
+                  <div className="apDate">
+                    <b>{Number(r.date.slice(8, 10))}</b><small>{weekday(r.date)}</small>
+                    {canEdit && <input type="date" aria-label="Change date" value={r.date} min={`${year}-01-01`} max={`${year}-12-31`} onClick={openPicker} onChange={e => e.target.value && save(r.id, { date: e.target.value })} />}
+                  </div>
+                  <div className="apMain">
+                    {canEdit
+                      ? <input className="apName" defaultValue={r.name} placeholder="Name this date" onBlur={e => e.target.value !== r.name && save(r.id, { name: e.target.value.trim() })} />
+                      : <p className="apName">{r.name}</p>}
+                    {canEdit
+                      ? <textarea className="apNotes" rows={1} defaultValue={r.notes || ""} placeholder="Add a note: idea, offer, channels" onBlur={e => (e.target.value.trim() || null) !== r.notes && save(r.id, { notes: e.target.value.trim() || null })} />
+                      : r.notes && <p className="apNotes">{r.notes}</p>}
+                    {r.priority === "A" && <p className="apLead">Production from {pretty(shift(r.date, -7 * PRODUCTION_WEEKS))} <span>·</span> Promotion from {pretty(shift(r.date, -7 * PROMOTION_WEEKS))}</p>}
+                  </div>
+                  <div className="apType">
+                    <i className={"kindDot kind" + r.kind} />
+                    {canEdit ? <select aria-label="Type" value={r.kind} onChange={e => save(r.id, { kind: e.target.value as Kind })}>{KINDS.map(k => <option key={k}>{k}</option>)}</select> : <span>{r.kind}</span>}
+                  </div>
+                  <div className={"apPrio" + (r.priority ? " has" + r.priority : "")}>
+                    {canEdit ? <select aria-label="Priority" value={r.priority || ""} onChange={e => save(r.id, { priority: (e.target.value || null) as Priority })}><option value="">–</option><option>A</option><option>B</option><option>C</option></select> : <span>{r.priority || "–"}</span>}
+                  </div>
+                  {canEdit && <button className="apRemove" aria-label={`Remove ${r.name || "this date"}`} onClick={() => remove(r.id)}><Trash2 size={14} /></button>}
+                </li>)}</ul>}
             </section>;
           })}
         </>}
     </div>
   );
 }
+
+const plural = (n: number) => `${n} ${n === 1 ? "date" : "dates"}`;
