@@ -1317,3 +1317,16 @@ button.dayHoliday,button.dayLead{border:0;width:100%;text-align:left;cursor:poin
 .qrIntro .apQuiet{font:italic 400 16px/1.55 var(--display);color:#8f7b77}
 @media(max-width:760px){.apFilters{gap:4px 18px}.apFilters button{font-size:16px}.mpLabel{min-width:0;font-size:21px}.mpPop{right:auto;left:0}}
 .apCampaign{display:inline-block;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;line-height:1.3}.apCampaign svg{vertical-align:-2px;margin-right:4px}.apCampaign span{margin:0 3px}
+/* Type: Event (added by the Events team) */
+:root{--kEvent:#6b4f8a;--kEventBg:#ece6f3}
+.annualPlan{--kEvent:#6b4f8a;--kEventBg:#ece6f3}
+.kindDot.kindEvent{background:var(--kEvent)}
+.kindEvent .apDate{border-left-color:var(--kEvent)}
+.kindEvent .apType select,.kindEvent .apType span{color:var(--kEvent)}
+.planTable tr.kindEvent td:first-child{box-shadow:inset 4px 0 0 var(--kEvent)}
+.kindTag.kindEvent{background:var(--kEventBg);color:var(--kEvent)}
+.dayHoliday.kEvent{background:var(--kEventBg);color:var(--kEvent);font-weight:600;padding:3px 6px}
+.dayLead.kEvent{color:var(--kEvent)}
+.markDot.holiday.kEvent{background:var(--kEvent);box-shadow:none}.markDot.holiday.lead.kEvent{background:transparent!important;box-shadow:inset 0 0 0 1.5px var(--kEvent)}
+.agendaHoliday.kEvent{background:var(--kEventBg);color:var(--kEvent);padding:8px 12px}
+.qrCard.kindEvent{border-left-color:var(--kEvent)}
