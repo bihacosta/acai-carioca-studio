@@ -1316,3 +1316,4 @@ button.dayHoliday,button.dayLead{border:0;width:100%;text-align:left;cursor:poin
 .apHint b{font:600 13px var(--ui);font-style:normal;color:var(--wine);display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;border:1px solid var(--wine);margin:0 2px;vertical-align:1px}
 .qrIntro .apQuiet{font:italic 400 16px/1.55 var(--display);color:#8f7b77}
 @media(max-width:760px){.apFilters{gap:4px 18px}.apFilters button{font-size:16px}.mpLabel{min-width:0;font-size:21px}.mpPop{right:auto;left:0}}
+.apCampaign{display:inline-block;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;line-height:1.3}.apCampaign svg{vertical-align:-2px;margin-right:4px}.apCampaign span{margin:0 3px}
