@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { planPresets, type PresetGroup } from "@/lib/holidays";
 import { ChevronLeft, ChevronRight, Download, Plus, Trash2, CalendarRange, ArrowUpRight } from "lucide-react";
+import QuarterReview from "./QuarterReview";
+import { ensureCampaignTasks } from "@/lib/campaignTasks";
 import CampaignPanel, { channelProgress, B_READY_DAYS, type Brief, type Channel, type Retro } from "./CampaignPanel";
 
 type Kind = "Holiday" | "Commercial" | "Editorial";
@@ -29,13 +31,14 @@ export const shift = (iso: string, days: number) => {
 const pretty = (iso: string) => new Date(iso + "T00:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 const csvCell = (v: string) => /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
 
-export default function AnnualPlan({ workspaceId, userId, clientName, canEdit, onNotice }: {
-  workspaceId: string; userId: string; clientName: string; canEdit: boolean; onNotice: (msg: string) => void;
+export default function AnnualPlan({ workspaceId, userId, clientName, canEdit, onNotice, onTasksChanged }: {
+  workspaceId: string; userId: string; clientName: string; canEdit: boolean; onNotice: (msg: string) => void; onTasksChanged?: () => void;
 }) {
   const now = new Date();
   const [year, setYear] = useState(now.getMonth() >= 9 ? now.getFullYear() + 1 : now.getFullYear());
   const [rows, setRows] = useState<PlanRow[] | null>(null);
-  const [filter, setFilter] = useState<"all" | "A" | Kind>("all");
+  const [filter, setFilter] = useState<"all" | "A" | Kind | "next">("all");
+  const [version, setVersion] = useState(0);
   const [groups, setGroups] = useState<PresetGroup[]>(["us", "seasons"]);
   const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -76,9 +79,18 @@ export default function AnnualPlan({ workspaceId, userId, clientName, canEdit, o
 
   async function save(id: string, fields: Partial<PlanRow>) {
     if (!supabase) return;
+    const before = (rows || []).find(r => r.id === id);
     setRows(cur => (cur || []).map(r => r.id === id ? { ...r, ...fields } : r));
     const { error } = await supabase.from("annual_plan").update({ ...fields, updated_at: new Date().toISOString() }).eq("id", id).eq("workspace_id", workspaceId);
-    if (error) { onNotice("Could not save: " + error.message); load(); }
+    if (error) { onNotice("Could not save: " + error.message); load(); return; }
+    // A date that becomes A or B gets its campaign tasks in the To-do.
+    if (before && "priority" in fields && (fields.priority === "A" || fields.priority === "B") && fields.priority !== before.priority) {
+      try {
+        const n = await ensureCampaignTasks(workspaceId, userId, { ...before, ...fields });
+        if (n) { onNotice(`${n} task${n === 1 ? "" : "s"} added to the To-do for ${before.name || "this date"}.`); onTasksChanged?.(); }
+      } catch (e: any) { onNotice("Priority saved, but the To-do tasks could not be added: " + (e?.message || e)); }
+    }
+    setVersion(v => v + 1);
   }
 
   async function remove(id: string) {
@@ -133,6 +145,7 @@ export default function AnnualPlan({ workspaceId, userId, clientName, canEdit, o
           {(["all", "A", ...KINDS] as const).map(f => <button key={f} className={filter === f ? "on" : ""} onClick={() => setFilter(f)}>
             {f !== "all" && f !== "A" && <i className={"kindDot kind" + f} />}{f === "all" ? "Everything" : f === "A" ? `Priority A · ${counts.A}` : f}
           </button>)}
+          <button className={"apNext" + (filter === "next" ? " on" : "")} onClick={() => setFilter("next")}>Next 3 months</button>
         </nav>
         <div className="apActions">
           {canEdit && rows && rows.length > 0 && <button onClick={() => setPicking(p => !p)}><CalendarRange size={14} /> Standard dates</button>}
@@ -141,7 +154,9 @@ export default function AnnualPlan({ workspaceId, userId, clientName, canEdit, o
         </div>
       </header>
 
-      {rows === null ? <p className="apQuiet">Loading…</p>
+      {filter === "next" ? <QuarterReview workspaceId={workspaceId} userId={userId} canEdit={canEdit} version={version} onNotice={onNotice} onTasksChanged={onTasksChanged}
+          onOpen={(id, date) => { const y = Number(date.slice(0, 4)); if (y !== year) setYear(y); setOpenId(id); }} />
+      : rows === null ? <p className="apQuiet">Loading…</p>
         : rows.length === 0 ? <div className="apEmpty">
           <p className="apEyebrow">{clientName}</p>
           <h3>Plan <i>{year}</i></h3>
@@ -205,6 +220,7 @@ export default function AnnualPlan({ workspaceId, userId, clientName, canEdit, o
           if (error) { onNotice("Could not save the campaign: " + error.message); return false; }
           setRows(cur => (cur || []).map(x => x.id === r.id ? { ...x, ...fields } : x));
           onNotice(`${r.priority === "B" ? "Plan" : "Campaign"} saved: ${r.name}`);
+          setVersion(v => v + 1);
           return true;
         }} />; })()}
     </div>

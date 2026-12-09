@@ -1250,3 +1250,19 @@ button.dayHoliday,button.dayLead{border:0;width:100%;text-align:left;cursor:poin
 .cpLinked b{font:400 15px var(--display);color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cpLinked span{color:var(--muted);font-size:12px}
 .cpLinked em{font-style:normal;font-size:12px;font-weight:600;color:var(--kCommercial)}.cpLinked li.done em{color:var(--kEditorial)}
+/* Annual plan: Next 3 months (quarterly review) */
+.apFilters .apNext{margin-left:auto;color:var(--wine);font-weight:600}
+.qrIntro{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin:-10px 0 26px}.qrIntro .apQuiet{max-width:560px;margin:0}
+.qrList{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
+.qrCard{display:grid;grid-template-columns:120px 1fr auto;gap:20px;align-items:start;background:var(--surface);border:1px solid var(--hair);border-radius:var(--r-md);padding:18px 20px;box-shadow:var(--shadow-1);border-left:3px solid var(--line)}
+.qrCard.kindHoliday{border-left-color:var(--kHoliday)}.qrCard.kindCommercial{border-left-color:var(--kCommercial)}.qrCard.kindEditorial{border-left-color:var(--kEditorial)}
+.qrCard.prioB{background:transparent;box-shadow:none}
+.qrWhen{display:flex;flex-direction:column;gap:8px}.qrWhen b{font:400 18px/1.2 var(--display);color:var(--ink)}
+.qrPrio{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font:700 12px var(--ui)}.qrPrio.pA{background:var(--wine);color:#fffaf1}.qrPrio.pB{border:1px solid var(--wine);color:var(--wine)}
+.qrBody h4{font:400 22px/1.2 var(--display);color:var(--wine);margin:0 0 8px;letter-spacing:-.3px}
+.qrMeta,.qrLeads{display:flex;flex-wrap:wrap;gap:5px 14px;margin:0;font:400 12.5px var(--ui);color:var(--muted)}
+.qrMeta .warn{color:#9b493d;font-weight:500}
+.qrLeads{margin-top:8px;font-weight:500;color:var(--wine2)}.qrLeads span.past{color:var(--muted);text-decoration:line-through}
+.qrLeads em{font-style:normal;background:#f7e2dc;color:#9b493d;border-radius:999px;padding:1px 8px;font-weight:600}
+.qrCard .apCampaign{margin-top:0}
+@media(max-width:760px){.qrCard{grid-template-columns:1fr auto}.qrWhen{grid-column:1/-1;flex-direction:row;align-items:center}.apFilters .apNext{margin-left:0}}
