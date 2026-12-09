@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { supabase } from "@/lib/supabase";
 import { X, Plus, Trash2, Lock, Unlock, Check } from "lucide-react";
 
 // A priority A date of the Annual plan, opened as a campaign:
@@ -35,6 +36,43 @@ export const channelProgress = (channels: Channel[] | null | undefined) => {
 };
 
 const pretty = (iso: string) => new Date(iso + "T00:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+
+
+// Posts, emails and tasks linked to this campaign (their Campaign field), with real progress.
+type Linked = { id: string; title: string; status: string; date: string | null; kind: "Post" | "Email" | "Task"; extra?: string };
+const DONE: Record<Linked["kind"], string[]> = { Post: ["Approved", "Scheduled", "Published"], Email: ["Approved", "Scheduled", "Sent"], Task: ["Done"] };
+
+function LinkedWork({ campaignId }: { campaignId: string }) {
+  const [items, setItems] = useState<Linked[] | null>(null);
+  useEffect(() => {
+    if (!supabase) { setItems([]); return; }
+    let live = true;
+    Promise.all([
+      supabase.from("posts").select("id,title,status,publish_date,format").eq("campaign_id", campaignId),
+      supabase.from("email_campaigns").select("id,title,subject,status,send_date").eq("campaign_id", campaignId),
+      supabase.from("tasks").select("id,title,status,due_date").eq("campaign_id", campaignId)
+    ]).then(([p, e, t]: any[]) => {
+      if (!live) return;
+      setItems([
+        ...(p.data || []).map((x: any) => ({ id: x.id, title: x.title, status: x.status, date: x.publish_date, kind: "Post" as const, extra: x.format })),
+        ...(e.data || []).map((x: any) => ({ id: x.id, title: x.subject || x.title, status: x.status, date: x.send_date, kind: "Email" as const })),
+        ...(t.data || []).map((x: any) => ({ id: x.id, title: x.title, status: x.status, date: x.due_date, kind: "Task" as const }))
+      ].sort((a, b) => (a.date || "9999").localeCompare(b.date || "9999")));
+    });
+    return () => { live = false; };
+  }, [campaignId]);
+
+  if (items === null) return <p className="cpHelp">Loading…</p>;
+  if (!items.length) return <p className="cpHelp">Nothing linked yet. In a post, email or task, choose this campaign in the <b>Campaign</b> field and it shows up here.</p>;
+  const sum = (k: Linked["kind"], word: string) => { const l = items.filter(i => i.kind === k); if (!l.length) return null;
+    const done = l.filter(i => DONE[k].includes(i.status)).length; return <span key={k}><b>{done}/{l.length}</b> {word}{l.length === 1 ? "" : "s"} {k === "Task" ? "done" : "approved"}</span>; };
+  return <>
+    <p className="cpSummary">{sum("Post", "post")}{sum("Email", "email")}{sum("Task", "task")}</p>
+    <ul className="cpLinked">{items.map(i => <li key={i.kind + i.id} className={DONE[i.kind].includes(i.status) ? "done" : ""}>
+      <small>{i.kind === "Post" && i.extra ? i.extra : i.kind}</small><b>{i.title}</b><span>{i.date ? pretty(i.date) : "No date"}</span><em>{i.status}</em>
+    </li>)}</ul>
+  </>;
+}
 
 export default function CampaignPanel({ campaign, level = "A", productionFrom, promotionFrom, canEdit, onClose, onSave }: {
   campaign: Campaign; level?: "A" | "B"; productionFrom: string; promotionFrom: string; canEdit: boolean;
@@ -118,6 +156,7 @@ export default function CampaignPanel({ campaign, level = "A", productionFrom, p
             <h3>Where it goes out</h3>
             <div className="cpChips">{B_CHANNELS.map(ch => { const on = picked.includes(ch); return <button type="button" key={ch} className={on ? "on" : ""} aria-pressed={on} onClick={() => { setPicked(cur => on ? cur.filter(x => x !== ch) : [...cur, ch]); touch(); }}>{on && <Check size={12} />}{ch}</button>; })}</div>
           </section>
+          <section className="cpSection"><h3>Linked work</h3><LinkedWork campaignId={campaign.id} /></section>
           <section className={"cpSection" + (over ? " cpRetroNow" : "")}>
             <h3>How did it go?</h3>
             <div className="cpGrid"><label className="wide"><textarea rows={1} value={retro.worked || ""} placeholder={over ? "One line is enough" : `After ${pretty(campaign.date)}`} onChange={e => setR("worked", e.target.value)} /></label></div>
@@ -157,6 +196,7 @@ export default function CampaignPanel({ campaign, level = "A", productionFrom, p
             </div>
           </section>
 
+          <section className="cpSection"><h3>Linked work</h3><LinkedWork campaignId={campaign.id} /></section>
           <section className={"cpSection" + (over ? " cpRetroNow" : "")}>
             <h3>Retro</h3>
             <p className="cpHelp">{over ? "The date has passed: take ten minutes with the team." : `Fill this in after ${pretty(campaign.date)}. It feeds next year's plan.`}</p>

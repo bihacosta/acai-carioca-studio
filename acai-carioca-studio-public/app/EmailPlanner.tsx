@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import CampaignPicker from "./CampaignPicker";
 import { supabase } from "@/lib/supabase";
 import { uploadImage } from "@/lib/media";
 import { Mail, Plus, X, MessageSquare, ExternalLink, Copy, Trash2, Check, AlertTriangle, ImagePlus } from "lucide-react";
@@ -64,7 +65,8 @@ function EmailEditor({ email, preset, allEmails, readOnly, canDelete, workspaceI
     audience: base.audience || "All customers", status: base.status || "Idea", body: base.body || "",
     hero_image_url: base.hero_image_url || "", cta_label: base.cta_label || "", cta_url: base.cta_url || "", square_url: base.square_url || "",
     recipients: base.recipients ?? null as number | null, opens: base.opens ?? null as number | null, clicks: base.clicks ?? null as number | null,
-    revenue: base.revenue ?? null as number | null, results_notes: base.results_notes || ""
+    revenue: base.revenue ?? null as number | null, results_notes: base.results_notes || "",
+    campaign_id: (base as { campaign_id?: string | null }).campaign_id || ""
   });
   const [heroFile, setHeroFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
@@ -96,7 +98,7 @@ function EmailEditor({ email, preset, allEmails, readOnly, canDelete, workspaceI
         ...f, ...(resubmit ? { status: "Awaiting approval" } : {}), hero_image_url: hero || null, series: f.series.trim() || null, series_number: f.series.trim() ? f.series_number : null,
         subject: f.subject || null, preview_text: f.preview_text || null, send_date: f.send_date || null, body: f.body || null,
         cta_label: f.cta_label || null, cta_url: f.cta_url || null, square_url: f.square_url || null, results_notes: f.results_notes || null,
-        workspace_id: workspaceId, updated_at: new Date().toISOString()
+        workspace_id: workspaceId, updated_at: new Date().toISOString(), campaign_id: f.campaign_id || null
       };
       const r = email
         ? await supabase.from("email_campaigns").update(payload).eq("id", email.id).eq("workspace_id", workspaceId)
@@ -149,6 +151,7 @@ function EmailEditor({ email, preset, allEmails, readOnly, canDelete, workspaceI
             <label>Number in series<input type="number" min={1} value={f.series_number ?? ""} disabled={!f.series} onChange={e => set("series_number", num(e.target.value))} /></label>
             <label>Audience<input list="emailAudiences" value={f.audience} onChange={e => set("audience", e.target.value)} /><datalist id="emailAudiences">{AUDIENCES.map(a => <option key={a} value={a} />)}</datalist></label>
             <label>Status<select value={f.status} onChange={e => set("status", e.target.value)}>{statusOptions.map(s => <option key={s}>{s}</option>)}</select></label>
+            <label>Campaign<CampaignPicker workspaceId={workspaceId} value={f.campaign_id} disabled={readOnly} onChange={v => set("campaign_id", v)} /></label>
           </div>
 
           <label>Subject line<input value={f.subject} onChange={e => set("subject", e.target.value)} placeholder="A subject people want to open" /></label>
