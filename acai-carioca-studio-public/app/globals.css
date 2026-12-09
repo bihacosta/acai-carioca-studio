@@ -1368,3 +1368,14 @@ button.dayHoliday,button.dayLead{border:0;width:100%;text-align:left;cursor:poin
 .cpCost input,.cpCost select{width:auto!important;padding:5px 9px!important;font-size:13px!important}.cpCost input{width:96px!important}
 @media(max-width:760px){.btChart{gap:4px;padding:16px 10px 10px}.btCol b{font-size:10px}.cpCost{grid-column:1/-1;flex-wrap:wrap}}
 .cpRow>.apRemove,.cpRow>span:last-child{grid-row:1;grid-column:5}
+/* Campaign panel: budget linked to the Budget tab */
+.cpBudgetField{display:flex;flex-direction:column;gap:6px}.cpBudgetField>span{font:600 11px var(--ui);letter-spacing:.06em;text-transform:uppercase;color:#8f7b77}
+.cpBudgetField p{margin:0;padding:9px 11px;border:1px dashed var(--hair2);border-radius:10px;font:400 13px var(--ui);color:var(--muted)}.cpBudgetField p b{font:400 18px var(--display);color:var(--wine);margin-right:4px}
+.cpBudgetField small{font:400 12px var(--ui);color:var(--muted)}
+.cpBudget{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.cpBudget li{display:grid;grid-template-columns:12px 140px 1fr;gap:4px 10px;align-items:center;font:400 12.5px var(--ui);color:var(--muted)}
+.cpBudget li>i{width:10px;height:10px;border-radius:3px}.cpBudget li>b{font-weight:600;color:var(--ink)}
+.cpBudget li>span:last-child{grid-column:2/-1}
+.cpBudgetBar{display:flex;height:8px;border-radius:999px;background:var(--line);overflow:hidden}.cpBudgetBar em{display:block;height:100%}.cpBudgetBar em.other{background:#cdbdb3}
+.cpBudget li.over strong{color:#9b493d}.cpBudget li.over .cpBudgetBar{box-shadow:0 0 0 1.5px #c2412d}
+.cpWarn{color:#9b493d!important}
