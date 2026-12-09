@@ -75,6 +75,22 @@ export default function QuarterReview({ workspaceId, userId, canEdit, onOpen, on
         <p className="apQuiet">From {pretty(today)} to {pretty(until)}: {(n => `${n} A campaign${n === 1 ? "" : "s"}`)(rows.filter(r => r.priority === "A").length)} and {(n => `${n} B date${n === 1 ? "" : "s"}`)(rows.filter(r => r.priority === "B").length)}. Go through them with every area: owner, brief, budget, stock and team.</p>
         {canEdit && missingTasks && <button className="apCampaign" disabled={busy} onClick={createMissing}><ListChecks size={13} /> {busy ? "Adding…" : "Add the missing tasks to the To-do"}</button>}
       </div>
+      {(() => {
+        // Every production, promotion and "ready by" date in the window, in order: what to plan next.
+        const steps = rows.flatMap(r => (r.priority === "A"
+          ? [["Start production", shift(r.date, -42)], ["Start promotion", shift(r.date, -21)]]
+          : [["Content ready", shift(r.date, -7)]]).map(([what, d]) => ({ what, d, r })))
+          .filter(x => x.d <= until).sort((a, b) => a.d.localeCompare(b.d));
+        if (!steps.length) return null;
+        return <section className="qrSteps">
+          <h3>What to plan, in order</h3>
+          <ol>{steps.map(x => <li key={x.r.id + x.what} className={(x.d < today ? "past" : "") + " p" + x.r.priority}>
+            <b>{pretty(x.d)}</b><span className="qrStepWhat">{x.what}</span>
+            <button type="button" onClick={() => onOpen(x.r.id, x.r.date)}>{x.r.name || "Untitled"}<small> · {x.r.priority} · {pretty(x.r.date)}</small></button>
+          </li>)}</ol>
+        </section>;
+      })()}
+      <h3 className="qrHeading">Campaigns and dates</h3>
       <ul className="qrList">{rows.map(r => {
         const c = counts[r.id];
         const filled = BRIEF_KEYS.filter(k => (r.brief?.[k] || "").trim()).length;

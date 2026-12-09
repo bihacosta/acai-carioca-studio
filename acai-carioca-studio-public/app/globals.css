@@ -1267,3 +1267,14 @@ button.dayHoliday,button.dayLead{border:0;width:100%;text-align:left;cursor:poin
 .qrCard .apCampaign{margin-top:0}
 @media(max-width:760px){.qrCard{grid-template-columns:1fr auto}.qrWhen{grid-column:1/-1;flex-direction:row;align-items:center}.apFilters .apNext{margin-left:0}}
 .qrEarly{display:inline-block;margin-left:10px;font:500 11px var(--ui);color:var(--wine2);background:var(--tint);border-radius:999px;padding:2px 8px;vertical-align:4px;letter-spacing:0}
+.qrSteps{margin:0 0 34px;padding:20px 22px;background:var(--surface);border:1px solid var(--hair);border-radius:var(--r-md);box-shadow:var(--shadow-1)}
+.qrSteps h3,.qrHeading{font:italic 400 24px var(--display);color:var(--wine);margin:0 0 12px}
+.qrSteps ol{list-style:none;margin:0;padding:0}
+.qrSteps li{display:grid;grid-template-columns:120px 150px 1fr;gap:12px;align-items:baseline;padding:8px 0;border-bottom:1px solid var(--hair);font:400 13.5px var(--ui)}
+.qrSteps li:last-child{border-bottom:0}
+.qrSteps li b{font:400 16px var(--display);color:var(--ink)}
+.qrStepWhat{font-weight:600;color:var(--wine2)}.qrSteps li.pB .qrStepWhat{color:var(--muted)}
+.qrSteps li button{border:0;background:transparent;padding:0;text-align:left;color:var(--ink);font:400 14px var(--ui);cursor:pointer}.qrSteps li button:hover{color:var(--wine);text-decoration:underline}
+.qrSteps li button small{color:var(--muted)}
+.qrSteps li.past{opacity:.5}.qrSteps li.past b{text-decoration:line-through}
+@media(max-width:760px){.qrSteps li{grid-template-columns:90px 1fr}.qrSteps li button{grid-column:1/-1}}
