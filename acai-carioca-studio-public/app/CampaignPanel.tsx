@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
-import { AREAS, areaForChannel, money } from "@/lib/budget";
+import { AREAS, areaForChannel, money, monthKey } from "@/lib/budget";
 import { X, Plus, Trash2, Lock, Unlock, Check } from "lucide-react";
 
 // A priority A date of the Annual plan, opened as a campaign:
@@ -10,7 +10,7 @@ import { X, Plus, Trash2, Lock, Unlock, Check } from "lucide-react";
 export type Brief = { objective?: string; message?: string; offer?: string; audience?: string; budget?: string; metric?: string };
 export type Channel = { channel: string; deliverable: string; owner: string; status: "To do" | "In progress" | "Ready"; cost?: number | null; area?: string };
 export type Retro = { worked?: string; didnt?: string; repeat?: string };
-export type Campaign = { id: string; date: string; name: string; kind: string; owner: string | null; brief: Brief; channels: Channel[]; retro: Retro };
+export type Campaign = { id: string; workspaceId?: string; date: string; name: string; kind: string; owner: string | null; brief: Brief; channels: Channel[]; retro: Retro };
 
 export const DEFAULT_CHANNELS = ["Instagram", "Email (Square)", "Store & POS", "Loyalty", "Events", "Operations"];
 // Priority B: a lighter plan, one post or story, content ready a week before.
@@ -72,6 +72,47 @@ function LinkedWork({ campaignId }: { campaignId: string }) {
     <ul className="cpLinked">{items.map(i => <li key={i.kind + i.id} className={DONE[i.kind].includes(i.status) ? "done" : ""}>
       <small>{i.kind === "Post" && i.extra ? i.extra : i.kind}</small><b>{i.title}</b><span>{i.date ? pretty(i.date) : "No date"}</span><em>{i.status}</em>
     </li>)}</ul>
+  </>;
+}
+
+// How this campaign's costs sit against the month's budget (the Budget tab), area by area.
+function BudgetCheck({ campaign, channels }: { campaign: Campaign; channels: Channel[] }) {
+  const [state, setState] = useState<{ split: Record<string, number>; total: number; others: Record<string, number> } | null | "none">(null);
+  const m = monthKey(campaign.date);
+  useEffect(() => {
+    if (!supabase) { setState("none"); return; }
+    let live = true;
+    const end = new Date(Date.parse(m + "T00:00:00Z")); end.setUTCMonth(end.getUTCMonth() + 1); end.setUTCDate(0);
+    Promise.all([
+      supabase.from("marketing_budget").select("total,split").eq("workspace_id", campaign.workspaceId || "").eq("month", m).maybeSingle(),
+      supabase.from("annual_plan").select("id,channels").eq("workspace_id", campaign.workspaceId || "").gte("date", m).lte("date", end.toISOString().slice(0, 10)).neq("id", campaign.id)
+    ]).then(([b, rows]: any[]) => {
+      if (!live) return;
+      if (b.error || !b.data) { setState("none"); return; }
+      const others: Record<string, number> = {};
+      (rows.data || []).forEach((r: any) => (r.channels || []).forEach((c: any) => { if (c.area && Number(c.cost)) others[c.area] = (others[c.area] || 0) + Number(c.cost); }));
+      setState({ split: b.data.split || {}, total: Number(b.data.total) || 0, others });
+    });
+    return () => { live = false; };
+  }, [campaign.id, m]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const mine: Record<string, number> = {};
+  channels.forEach(c => { if (c.area && Number(c.cost)) mine[c.area] = (mine[c.area] || 0) + Number(c.cost); });
+  const noArea = channels.filter(c => Number(c.cost) && !c.area).reduce((s, c) => s + Number(c.cost), 0);
+  if (state === null) return <p className="cpHelp">Loading…</p>;
+  if (state === "none") return <p className="cpHelp">There is no budget for this month yet, or you can't see it. Owners and admins set it in Annual plan › Budget.</p>;
+  const areas = AREAS.filter(a => mine[a.key] || Number(state.split[a.key]));
+  return <>
+    <p className="cpHelp">Each channel's cost comes out of the area you pick in <b>From budget</b>. Other campaigns this month are counted too.</p>
+    <ul className="cpBudget">{areas.map(a => {
+      const have = Number(state.split[a.key]) || 0, other = state.others[a.key] || 0, me = mine[a.key] || 0, left = have - other - me;
+      return <li key={a.key} className={left < 0 ? "over" : ""}>
+        <i style={{ background: a.color }} /><b>{a.label}</b>
+        <span className="cpBudgetBar"><em style={{ width: `${have ? Math.min(100, (other / have) * 100) : 0}%` }} className="other" /><em style={{ width: `${have ? Math.min(100, (me / have) * 100) : 0}%`, background: a.color }} /></span>
+        <span>{money(me)} here{other ? ` · ${money(other)} other campaigns` : ""} · {left < 0 ? <strong>{money(-left)} over</strong> : `${money(left)} left of ${money(have)}`}</span>
+      </li>;
+    })}</ul>
+    {noArea > 0 && <p className="cpHelp cpWarn">{money(noArea)} has no budget area yet: pick one in From budget.</p>}
   </>;
 }
 
@@ -174,7 +215,11 @@ export default function CampaignPanel({ campaign, level = "A", productionFrom, p
             <h3>Brief</h3>
             <p className="cpHelp">One page, closed by {pretty(productionFrom)}, when production starts.</p>
             <div className="cpGrid">
-              {BRIEF.map(f => <label key={f.key} className={f.key === "objective" || f.key === "message" ? "wide" : ""}>
+              {BRIEF.map(f => f.key === "budget" ? <div key="budget" className="cpBudgetField">
+                <span>Budget</span>
+                <p><b>{campaignCost ? money(campaignCost) : "$0"}</b> {campaignCost ? "from the channel costs below" : "Add a cost to each channel below"}</p>
+                {brief.budget && !campaignCost && <small>Earlier note: “{brief.budget}”</small>}
+              </div> : <label key={f.key} className={f.key === "objective" || f.key === "message" ? "wide" : ""}>
                 <span>{f.label}{f.key === "offer" && offerLocked && <em><Lock size={11} /> frozen</em>}</span>
                 <textarea rows={1} value={brief[f.key] || ""} placeholder={f.hint} disabled={f.key === "offer" && offerLocked} onChange={e => setB(f.key, e.target.value)} />
                 {f.key === "offer" && offerLocked && canEdit && <button type="button" className="cpUnlock" onClick={() => setOfferUnlocked(true)}><Unlock size={12} /> Promotion has started. Change the offer anyway</button>}
@@ -202,6 +247,7 @@ export default function CampaignPanel({ campaign, level = "A", productionFrom, p
             </div>
           </section>
 
+          <section className="cpSection"><h3>Budget for {new Date(campaign.date + "T00:00:00Z").toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" })}</h3><BudgetCheck campaign={campaign} channels={channels} /></section>
           <section className="cpSection"><h3>Linked work</h3><LinkedWork campaignId={campaign.id} /></section>
           <section className={"cpSection" + (over ? " cpRetroNow" : "")}>
             <h3>Retro</h3>

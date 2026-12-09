@@ -235,7 +235,7 @@ export default function AnnualPlan({ workspaceId, userId, clientName, canEdit, e
           })}
         </>}
       {openId && (() => { const r = (rows || []).find(x => x.id === openId); if (!r) return null; return <CampaignPanel
-        campaign={{ id: r.id, date: r.date, name: r.name, kind: r.kind, owner: r.owner || null, brief: r.brief || {}, channels: r.channels || [], retro: r.retro || {} }}
+        campaign={{ id: r.id, workspaceId, date: r.date, name: r.name, kind: r.kind, owner: r.owner || null, brief: r.brief || {}, channels: r.channels || [], retro: r.retro || {} }}
         level={r.priority === "B" ? "B" : "A"}
         productionFrom={r.priority === "B" ? shift(r.date, -B_READY_DAYS) : shift(r.date, -7 * PRODUCTION_WEEKS)} promotionFrom={r.priority === "B" ? r.date : shift(r.date, -7 * PROMOTION_WEEKS)} canEdit={ce(r)}
         onClose={() => setOpenId(null)}
