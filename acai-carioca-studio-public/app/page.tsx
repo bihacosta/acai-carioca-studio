@@ -66,7 +66,7 @@ export default function Home() {
   const [taskForm,setTaskForm] = useState({title:"",details:"",list_name:"General",due_date:"",priority:"Normal" as "Low"|"Normal"|"High",assignee:"",campaign_id:""});
   const [workspaceId,setWorkspaceId] = useState<string|null>(null);
   const [role,setRole] = useState<string>("");
-  const [view,setView] = useState<"feed"|"calendar"|"library"|"brand"|"todo"|"approvals"|"team"|"bio"|"email"|"plan">("feed");
+  const [view,setView] = useState<"feed"|"calendar"|"library"|"brand"|"todo"|"approvals"|"team"|"bio"|"email"|"plan">("plan");
   const [emails,setEmails] = useState<EmailCampaign[]>([]);
   const [clients,setClients] = useState<Client[]>([]);
   const [clientMenu,setClientMenu] = useState(false);
@@ -297,7 +297,7 @@ export default function Home() {
     if(!session||(id===workspaceId&&!picking)){setClientMenu(false);setClientSheet(false);return;}
     setClientMenu(false);setMoreOpen(false);setClientSheet(false);
     setPosts([]);setTasks([]);setEmails([]);setTeam([]);setSnippets([]);setSelected([]);
-    setView("feed");setFeedMode("grid");
+    setView("plan");setFeedMode("grid");
     await loadPosts(session.user.id,id);
   }
   function createClient(){setClientMenu(false);setMoreOpen(false);setClientSheet(false);setStudio({client:null});}
