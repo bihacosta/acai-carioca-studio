@@ -1093,3 +1093,84 @@ body{background:var(--bg);font-family:var(--ui);-webkit-font-smoothing:antialias
 .kindDot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:1px}
 .kindDot.kindHoliday{background:var(--kHoliday)}.kindDot.kindCommercial{background:var(--kCommercial)}.kindDot.kindEditorial{background:var(--kEditorial)}
 .filterChip.selected .kindDot{box-shadow:0 0 0 1.5px #fffaf1}
+
+/* Annual plan, editorial look: serif names, airy rows, no table lines */
+.annualPlan{max-width:920px}
+.apHead{display:grid;grid-template-columns:1fr auto;grid-template-areas:"year actions" "filters filters";align-items:center;gap:18px 28px;padding-bottom:22px;margin-bottom:34px;border-bottom:1px solid var(--hair)}
+.apYear{grid-area:year;display:flex;align-items:center;gap:6px}
+.apYear h2{font:400 44px/1 var(--display);color:var(--wine);letter-spacing:-1.5px;margin:0 4px;font-variant-numeric:lining-nums}
+.apYear button,.apActions button,.apAdd,.apRemove{border:0;background:transparent;color:var(--muted);display:inline-flex;align-items:center;gap:6px;padding:6px;border-radius:999px;transition:color .2s var(--ease),background-color .2s var(--ease)}
+.apYear button:hover,.apAdd:hover{color:var(--wine);background:var(--tint)}
+.apFilters{grid-area:filters;display:flex;flex-wrap:wrap;gap:4px 22px}
+.apFilters button{border:0;background:transparent;padding:6px 0;font:500 13px var(--ui);color:var(--muted);border-bottom:1.5px solid transparent;display:inline-flex;align-items:center}
+.apFilters button:hover{color:var(--ink)}
+.apFilters button.on{color:var(--wine);border-bottom-color:var(--wine)}
+.apActions{grid-area:actions;display:flex;gap:2px;flex-wrap:wrap;justify-content:flex-end}
+.apActions button{font:500 12.5px var(--ui);padding:7px 11px}
+.apActions button:hover{color:var(--wine);background:var(--tint)}
+.apActions button:disabled{opacity:.4;pointer-events:none}
+.apQuiet{color:var(--muted);font:300 13px/1.6 var(--ui)}
+.apHint{margin:-10px 0 36px;max-width:640px}.apHint b{color:var(--wine);font-weight:600}
+.apEyebrow{font:500 11px var(--ui);letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:0}
+.apEmpty{text-align:center;padding:40px 0}.apEmpty h3{font:400 46px var(--display);color:var(--wine);margin:8px 0 10px;letter-spacing:-1px}.apEmpty h3 i{font-style:italic}
+.apEmpty>p:not(.apEyebrow){color:var(--muted);font:300 14px/1.6 var(--ui);max-width:440px;margin:0 auto}
+
+.apMonth{display:grid;grid-template-columns:170px 1fr;gap:0 32px;padding:26px 0;border-top:1px solid var(--hair)}
+.apMonth:first-of-type{border-top:0}
+.apMonthHead{display:grid;grid-template-columns:auto 1fr;align-content:start;column-gap:10px;position:sticky;top:20px;align-self:start}
+.apMonthNo{font:500 11px var(--ui);letter-spacing:.12em;color:#b9a7a2;padding-top:12px}
+.apMonthHead h3{font:italic 400 30px/1.1 var(--display);color:var(--wine);margin:0;letter-spacing:-.5px}
+.apCount{grid-column:2;font:300 12px var(--ui);color:var(--muted);margin-top:4px}
+.apAdd{grid-column:2;justify-self:start;margin:8px 0 0 -6px;opacity:.55}.apMonth:hover .apAdd{opacity:1}
+.apNone{margin:10px 0 0;font-style:italic}
+
+.apList{list-style:none;margin:0;padding:0}
+.apRow{display:grid;grid-template-columns:52px 1fr 118px 40px 28px;align-items:start;gap:16px;padding:14px 10px 14px 0;border-bottom:1px solid rgba(101,19,33,.06);position:relative;border-radius:12px;transition:background-color .2s var(--ease)}
+.apRow:last-child{border-bottom:0}
+.apRow:hover{background:rgba(255,255,255,.55)}
+.apRow.prioA{background:linear-gradient(90deg,rgba(101,19,33,.045),transparent 70%)}
+.apRow.prioC{opacity:.55}.apRow.prioC:hover{opacity:1}
+
+.apDate{position:relative;text-align:center;padding-top:2px;border-left:2px solid var(--line);padding-left:8px}
+.kindHoliday .apDate{border-left-color:var(--kHoliday)}.kindCommercial .apDate{border-left-color:var(--kCommercial)}.kindEditorial .apDate{border-left-color:var(--kEditorial)}
+.apDate b{display:block;font:400 28px/1 var(--display);color:var(--ink);font-variant-numeric:lining-nums}
+.apDate small{display:block;font:500 10px var(--ui);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-top:5px}
+.apDate input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
+.apDate:hover b{color:var(--wine)}
+
+.apMain{min-width:0}
+.apName,.apNotes{display:block;width:100%;border:0;background:transparent;padding:0;margin:0;outline:0;color:var(--ink)}
+.apName{font:400 19px/1.3 var(--display);letter-spacing:-.2px}
+.apNotes{font:300 13px/1.5 var(--ui);color:var(--muted);margin-top:4px}
+.apName::placeholder,.apNotes::placeholder{color:#c3b4af;font-style:italic}
+textarea.apNotes{resize:none;field-sizing:content;font-family:var(--ui);overflow:hidden}
+input.apName:focus,textarea.apNotes:focus{box-shadow:0 1px 0 var(--wine2)}
+.apLead{font:500 11.5px var(--ui);color:var(--wine2);margin:8px 0 0;letter-spacing:.01em}.apLead span{color:#c9a9ad;margin:0 4px}
+
+.apType{display:flex;align-items:center;gap:0;padding-top:5px}
+.apType select,.apType span{border:0;background:transparent;font:500 12.5px var(--ui);color:var(--muted);padding:2px 0;cursor:pointer;appearance:none;-webkit-appearance:none}
+.kindHoliday .apType select,.kindHoliday .apType span{color:var(--kHoliday)}
+.kindCommercial .apType select,.kindCommercial .apType span{color:var(--kCommercial)}
+.kindEditorial .apType select,.kindEditorial .apType span{color:var(--kEditorial)}
+
+.apPrio{position:relative;width:30px;height:30px;border-radius:50%;border:1px dashed #d6c7c1;display:grid;place-items:center;margin-top:1px}
+.apPrio select,.apPrio span{border:0;background:transparent;appearance:none;-webkit-appearance:none;font:600 12.5px var(--ui);color:#b9a7a2;text-align:center;text-align-last:center;width:30px;height:30px;padding:0;cursor:pointer;border-radius:50%;line-height:30px}
+.apPrio.hasA{background:var(--wine);border:1px solid var(--wine)}.apPrio.hasA select,.apPrio.hasA span{color:#fffaf1}
+.apPrio.hasB{border:1px solid var(--wine)}.apPrio.hasB select,.apPrio.hasB span{color:var(--wine)}
+.apPrio.hasC{border:1px solid #d6c7c1}.apPrio.hasC select,.apPrio.hasC span{color:#b9a7a2}
+
+.apRemove{opacity:0;margin-top:3px}.apRow:hover .apRemove,.apRemove:focus{opacity:1}.apRemove:hover{color:#9b493d;background:#f7ece6}
+
+.annualPlan .planPicker{margin:0 0 34px;box-shadow:var(--shadow-1)}
+.apEmpty .planPicker{margin:24px auto 0}
+
+@media(max-width:760px){
+  .apHead{grid-template-columns:1fr;grid-template-areas:"year" "actions" "filters";gap:14px}.apActions{justify-content:flex-start;margin-left:-11px}
+  .apMonth{grid-template-columns:1fr;gap:10px}
+  .apMonthHead{position:static;grid-template-columns:auto auto 1fr auto;align-items:baseline}
+  .apCount,.apAdd{grid-column:auto;margin:0}
+  .apRow{grid-template-columns:44px 1fr 32px;gap:12px}
+  .apType{grid-column:2;grid-row:2;padding-top:0}
+  .apPrio{grid-column:3;grid-row:1}
+  .apRemove{grid-column:3;grid-row:2;opacity:1}
+}
