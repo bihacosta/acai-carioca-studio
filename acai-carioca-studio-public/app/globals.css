@@ -1335,3 +1335,36 @@ button.dayHoliday,button.dayLead{border:0;width:100%;text-align:left;cursor:poin
 .qrStepStatus{font:600 11px var(--ui);font-style:normal;border-radius:999px;padding:2px 9px;letter-spacing:.01em}
 .qrStepStatus.todo{background:#f7e2dc;color:#9b493d}.qrStepStatus.doing{background:var(--kCommercialBg);color:var(--kCommercial)}.qrStepStatus.done{background:var(--kEditorialBg);color:var(--kEditorial)}
 @media(max-width:760px){.qrSteps li{grid-template-columns:90px 1fr}}
+/* Marketing budget */
+.apFilters .apBudgetTab{margin-left:0}
+.apBudget{grid-column:2;justify-self:start;display:flex;flex-direction:column;gap:5px;margin-top:10px;border:0;background:transparent;padding:0;text-align:left;cursor:pointer;width:130px}
+.apBudgetBar{display:flex;height:6px;border-radius:999px;overflow:hidden;background:var(--line);width:100%}.apBudgetBar i{display:block;height:100%}.apBudgetBar i.free{background:#e6dbd1}
+.apBudgetText{font:500 11.5px var(--ui);color:var(--muted)}
+.apBudgetOver{font:600 11px var(--ui);color:#9b493d}
+.bt{display:flex;flex-direction:column;gap:28px}
+.btTop{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;flex-wrap:wrap}
+.btStats{display:flex;gap:28px}.btStats div{border-top:1px solid #d9c9bd;padding-top:8px}.btStats b{display:block;font:400 30px var(--display);color:var(--wine);font-variant-numeric:lining-nums}.btStats small{font:500 12px var(--ui);color:var(--muted)}
+.btLegend{display:flex;flex-wrap:wrap;gap:6px 16px;font:500 12px var(--ui);color:var(--muted);max-width:520px}.btLegend span{display:inline-flex;align-items:center;gap:6px}.btLegend i,.btTable th i{width:9px;height:9px;border-radius:3px;display:inline-block}
+.btChart{display:grid;grid-template-columns:repeat(12,1fr);gap:10px;align-items:end;background:var(--surface);border:1px solid var(--hair);border-radius:var(--r-md);padding:22px 22px 14px;box-shadow:var(--shadow-1)}
+.btCol{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0}
+.btBarWrap{position:relative;height:180px;width:100%;display:flex;align-items:flex-end;justify-content:center}
+.btBar{width:70%;max-width:38px;display:flex;flex-direction:column-reverse;border-radius:6px 6px 2px 2px;overflow:hidden;min-height:0}.btBar span{display:block;min-height:2px}.btBar .btFree{background:#e6dbd1}
+.btUsed{position:absolute;left:8%;right:8%;height:0;border-top:2px solid var(--ink)}.btUsed.over{border-top-color:#c2412d}
+.btCol b{font:400 13px var(--display);color:var(--ink);font-variant-numeric:lining-nums}.btCol small{font:600 10px var(--ui);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.btChartNote{grid-column:1/-1;margin:8px 0 0;font:italic 400 14px var(--display);color:#8f7b77}
+.btTools{display:flex;align-items:center;gap:16px;flex-wrap:wrap}.btTools h3{font:italic 400 24px var(--display);color:var(--wine);margin:0;margin-right:auto}
+.btMode{display:flex;background:var(--tint);border-radius:999px;padding:3px}.btMode button{border:0;background:transparent;border-radius:999px;padding:5px 12px;font:500 12px var(--ui);color:var(--muted)}.btMode button.on{background:var(--surface);color:var(--wine);box-shadow:var(--shadow-1)}
+.btTable{overflow-x:auto;border:1px solid var(--hair);border-radius:var(--r-md);background:var(--surface)}
+.btTable table{width:100%;border-collapse:collapse;font:400 13px var(--ui)}
+.btTable th{text-align:left;font:600 10.5px var(--ui);letter-spacing:.06em;text-transform:uppercase;color:#8f7b77;padding:12px 10px;border-bottom:1px solid var(--hair);white-space:nowrap}.btTable th i{margin-right:6px;vertical-align:0}
+.btTable td{padding:6px 10px;border-bottom:1px solid rgba(101,19,33,.06);vertical-align:top}.btTable tr:last-child td{border-bottom:0}
+.btTable td.btMonth{font:italic 400 16px var(--display);color:var(--wine);padding-top:12px;white-space:nowrap}
+.btTable input{width:92px;border:1px solid transparent;background:transparent;border-radius:8px;padding:6px 8px;font:400 13px var(--ui);color:var(--ink)}.btTable input:hover,.btTable input:focus{border-color:var(--hair2);background:var(--surface);outline:0}
+.btTable td span{display:inline-block;padding:6px 8px}
+.btTable td small{display:block;padding:0 8px 4px;font:500 10.5px var(--ui);color:var(--muted)}.btTable td.over small{color:#9b493d;font-weight:600}
+.btFreeCell{padding-top:12px!important;font-weight:500;color:var(--muted);white-space:nowrap}.btFreeCell.over{color:#9b493d}
+.cpRow{grid-template-columns:130px 1fr 100px 136px 28px}
+.cpCost{grid-column:2/5;display:flex;gap:10px;margin:-2px 0 6px}.cpCost label{display:flex;align-items:center;gap:6px;font:600 10.5px var(--ui);letter-spacing:.06em;text-transform:uppercase;color:#8f7b77}
+.cpCost input,.cpCost select{width:auto!important;padding:5px 9px!important;font-size:13px!important}.cpCost input{width:96px!important}
+@media(max-width:760px){.btChart{gap:4px;padding:16px 10px 10px}.btCol b{font-size:10px}.cpCost{grid-column:1/-1;flex-wrap:wrap}}
+.cpRow>.apRemove,.cpRow>span:last-child{grid-row:1;grid-column:5}

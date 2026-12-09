@@ -2,12 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { AREAS, areaForChannel, money } from "@/lib/budget";
 import { X, Plus, Trash2, Lock, Unlock, Check } from "lucide-react";
 
 // A priority A date of the Annual plan, opened as a campaign:
 // owner, one-page brief, channel matrix and retro. Saved on the same annual_plan row.
 export type Brief = { objective?: string; message?: string; offer?: string; audience?: string; budget?: string; metric?: string };
-export type Channel = { channel: string; deliverable: string; owner: string; status: "To do" | "In progress" | "Ready" };
+export type Channel = { channel: string; deliverable: string; owner: string; status: "To do" | "In progress" | "Ready"; cost?: number | null; area?: string };
 export type Retro = { worked?: string; didnt?: string; repeat?: string };
 export type Campaign = { id: string; date: string; name: string; kind: string; owner: string | null; brief: Brief; channels: Channel[]; retro: Retro };
 
@@ -87,7 +88,7 @@ export default function CampaignPanel({ campaign, level = "A", productionFrom, p
   const [picked, setPicked] = useState<string[]>(isB ? (campaign.channels || []).map(c => c.channel) : []);
   const [bStatus, setBStatus] = useState<Channel["status"]>((campaign.channels || [])[0]?.status || "To do");
   const [channels, setChannels] = useState<Channel[]>(campaign.channels?.length ? campaign.channels.map(c => ({ ...c }))
-    : DEFAULT_CHANNELS.map(channel => ({ channel, deliverable: "", owner: "", status: "To do" as const })));
+    : DEFAULT_CHANNELS.map(channel => ({ channel, deliverable: "", owner: "", status: "To do" as const, cost: null, area: areaForChannel(channel) })));
   const [retro, setRetro] = useState<Retro>({ ...campaign.retro });
   const [offerUnlocked, setOfferUnlocked] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -101,7 +102,8 @@ export default function CampaignPanel({ campaign, level = "A", productionFrom, p
   const touch = () => setDirty(true);
   const setB = (k: keyof Brief, v: string) => { setBrief(b => ({ ...b, [k]: v })); touch(); };
   const setR = (k: keyof Retro, v: string) => { setRetro(r => ({ ...r, [k]: v })); touch(); };
-  const setC = (i: number, k: keyof Channel, v: string) => { setChannels(cs => cs.map((c, j) => j === i ? { ...c, [k]: v } : c)); touch(); };
+  const setC = (i: number, k: keyof Channel, v: string | number | null) => { setChannels(cs => cs.map((c, j) => j === i ? { ...c, [k]: v } : c)); touch(); };
+  const campaignCost = channels.reduce((s, c) => s + (Number(c.cost) || 0), 0);
 
   function close() {
     if (dirty && canEdit && !window.confirm("Close without saving your changes?")) return;
@@ -115,7 +117,7 @@ export default function CampaignPanel({ campaign, level = "A", productionFrom, p
       owner: owner.trim() || null,
       brief: clean(brief as Record<string, string>),
       channels: isB ? picked.map(ch => ({ channel: ch, deliverable: "planned", owner: owner.trim(), status: bStatus }))
-        : channels.filter(c => c.channel.trim()).map(c => ({ channel: c.channel.trim(), deliverable: c.deliverable.trim(), owner: c.owner.trim(), status: c.status })),
+        : channels.filter(c => c.channel.trim()).map(c => ({ channel: c.channel.trim(), deliverable: c.deliverable.trim(), owner: c.owner.trim(), status: c.status, cost: Number(c.cost) || null, area: c.area || "" })),
       retro: clean(retro as Record<string, string>)
     });
     setBusy(false);
@@ -182,7 +184,7 @@ export default function CampaignPanel({ campaign, level = "A", productionFrom, p
 
           <section className="cpSection">
             <h3>Channels</h3>
-            <p className="cpHelp">What each area delivers and who does it. Leave a channel empty if it isn't part of this campaign.</p>
+            <p className="cpHelp">What each area delivers, who does it and what it costs. Leave a channel empty if it isn't part of this campaign.{campaignCost > 0 && <> Campaign cost: <b>{money(campaignCost)}</b>.</>}</p>
             <div className="cpMatrix">
               <div className="cpRow cpHeadRow"><span>Channel</span><span>Delivers</span><span>Who</span><span>Status</span><span /></div>
               {channels.map((c, i) => <div key={i} className={"cpRow st" + c.status.replace(" ", "")}>
@@ -190,9 +192,13 @@ export default function CampaignPanel({ campaign, level = "A", productionFrom, p
                 <input value={c.deliverable} onChange={e => setC(i, "deliverable", e.target.value)} placeholder="e.g. 3 posts and a reel" aria-label={`${c.channel}: delivers`} />
                 <input value={c.owner} onChange={e => setC(i, "owner", e.target.value)} placeholder="Who" aria-label={`${c.channel}: who`} />
                 <select value={c.status} onChange={e => setC(i, "status", e.target.value)} aria-label={`${c.channel}: status`}>{STATUSES.map(s => <option key={s}>{s}</option>)}</select>
+                <div className="cpCost">
+                  <label>Cost<input inputMode="decimal" value={c.cost ? String(c.cost) : ""} placeholder="$0" onChange={e => { const n = Number(e.target.value.replace(/[^0-9.]/g, "")); setC(i, "cost", Number.isFinite(n) && n ? n : null); }} aria-label={`${c.channel}: cost`} /></label>
+                  <label>From budget<select value={c.area || ""} onChange={e => setC(i, "area", e.target.value)} aria-label={`${c.channel}: budget area`}><option value="">No budget</option>{AREAS.map(a => <option key={a.key} value={a.key}>{a.label}</option>)}</select></label>
+                </div>
                 {canEdit ? <button type="button" className="apRemove" aria-label={`Remove ${c.channel}`} onClick={() => { setChannels(cs => cs.filter((_, j) => j !== i)); touch(); }}><Trash2 size={13} /></button> : <span />}
               </div>)}
-              {canEdit && <button type="button" className="cpAddRow" onClick={() => { setChannels(cs => [...cs, { channel: "", deliverable: "", owner: "", status: "To do" }]); touch(); }}><Plus size={13} /> Add a channel</button>}
+              {canEdit && <button type="button" className="cpAddRow" onClick={() => { setChannels(cs => [...cs, { channel: "", deliverable: "", owner: "", status: "To do", cost: null, area: "" }]); touch(); }}><Plus size={13} /> Add a channel</button>}
             </div>
           </section>
 

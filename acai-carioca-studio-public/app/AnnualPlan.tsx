@@ -5,6 +5,8 @@ import { supabase } from "@/lib/supabase";
 import { planPresets, type PresetGroup } from "@/lib/holidays";
 import { ChevronLeft, ChevronRight, Download, Plus, Trash2, CalendarRange, ArrowUpRight } from "lucide-react";
 import QuarterReview from "./QuarterReview";
+import BudgetTab from "./BudgetTab";
+import { AREAS, committed, loadBudget, money, type MonthBudget } from "@/lib/budget";
 import { ensureCampaignTasks } from "@/lib/campaignTasks";
 import CampaignPanel, { channelProgress, B_READY_DAYS, type Brief, type Channel, type Retro } from "./CampaignPanel";
 
@@ -31,13 +33,14 @@ export const shift = (iso: string, days: number) => {
 const pretty = (iso: string) => new Date(iso + "T00:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 const csvCell = (v: string) => /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
 
-export default function AnnualPlan({ workspaceId, userId, clientName, canEdit, eventsMode = false, onNotice, onTasksChanged }: {
-  workspaceId: string; userId: string; clientName: string; canEdit: boolean; eventsMode?: boolean; onNotice: (msg: string) => void; onTasksChanged?: () => void;
+export default function AnnualPlan({ workspaceId, userId, clientName, canEdit, eventsMode = false, budgetAccess = "none", onNotice, onTasksChanged }: {
+  workspaceId: string; userId: string; clientName: string; canEdit: boolean; eventsMode?: boolean; budgetAccess?: "edit" | "view" | "none"; onNotice: (msg: string) => void; onTasksChanged?: () => void;
 }) {
   const now = new Date();
   const [year, setYear] = useState(now.getMonth() >= 9 ? now.getFullYear() + 1 : now.getFullYear());
   const [rows, setRows] = useState<PlanRow[] | null>(null);
-  const [filter, setFilter] = useState<"all" | "A" | Kind | "next">("all");
+  const [filter, setFilter] = useState<"all" | "A" | Kind | "next" | "budget">("all");
+  const [budget, setBudget] = useState<Record<string, MonthBudget>>({});
   const [version, setVersion] = useState(0);
   const [groups, setGroups] = useState<PresetGroup[]>(["us", "seasons"]);
   const [picking, setPicking] = useState(false);
@@ -55,6 +58,11 @@ export default function AnnualPlan({ workspaceId, userId, clientName, canEdit, e
     setRows((data || []) as PlanRow[]);
   }
   useEffect(() => { setRows(null); load(); }, [workspaceId, year]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (budgetAccess === "none") return;
+    loadBudget(workspaceId, year).then(setBudget).catch(e => onNotice("Could not load the budget: " + (e?.message || e)));
+  }, [workspaceId, year, budgetAccess]); // eslint-disable-line react-hooks/exhaustive-deps
+  const spent = useMemo(() => committed(rows || []), [rows]);
 
   async function addPresets() {
     if (!supabase || !rows) return;
@@ -149,6 +157,7 @@ export default function AnnualPlan({ workspaceId, userId, clientName, canEdit, e
             {f !== "all" && f !== "A" && <i className={"kindDot kind" + f} />}{f === "all" ? "Everything" : f === "A" ? <>Priority A<sup>{counts.A}</sup></> : f}
           </button>)}
           <button className={"apNext" + (filter === "next" ? " on" : "")} onClick={() => setFilter("next")}>Next 3 months</button>
+          {budgetAccess !== "none" && <button className={"apNext apBudgetTab" + (filter === "budget" ? " on" : "")} onClick={() => setFilter("budget")}>Budget</button>}
         </nav>
         <div className="apActions">
           {canEdit && rows && rows.length > 0 && <button onClick={() => setPicking(p => !p)}><CalendarRange size={14} /> Standard dates</button>}
@@ -157,7 +166,8 @@ export default function AnnualPlan({ workspaceId, userId, clientName, canEdit, e
         </div>
       </header>
 
-      {filter === "next" ? <QuarterReview workspaceId={workspaceId} userId={userId} canEdit={canEdit} version={version} onNotice={onNotice} onTasksChanged={onTasksChanged}
+      {filter === "budget" ? <BudgetTab workspaceId={workspaceId} userId={userId} year={year} canEdit={budgetAccess === "edit"} budget={budget} spent={spent} onChanged={setBudget} onNotice={onNotice} />
+      : filter === "next" ? <QuarterReview workspaceId={workspaceId} userId={userId} canEdit={canEdit} version={version} onNotice={onNotice} onTasksChanged={onTasksChanged}
           onOpen={(id, date) => { const y = Number(date.slice(0, 4)); if (y !== year) setYear(y); setOpenId(id); }} />
       : rows === null ? <p className="apQuiet">Loading…</p>
         : rows.length === 0 ? <div className="apEmpty">
@@ -177,6 +187,18 @@ export default function AnnualPlan({ workspaceId, userId, clientName, canEdit, e
                 <span className="apMonthNo">{String(m + 1).padStart(2, "0")}</span>
                 <h3>{label}</h3>
                 <span className="apCount">{list.length ? plural(list.length) : ""}</span>
+                {budgetAccess !== "none" && (() => {
+                  const mk = `${year}-${String(m + 1).padStart(2, "0")}-01`; const b = budget[mk];
+                  if (!b || !b.total) return null;
+                  const used = AREAS.reduce((s, a) => s + (spent[mk]?.[a.key] || 0), 0);
+                  const over = AREAS.filter(a => (spent[mk]?.[a.key] || 0) > (Number(b.split[a.key]) || 0));
+                  const assigned = AREAS.reduce((s, a) => s + (Number(b.split[a.key]) || 0), 0);
+                  return <button type="button" className="apBudget" onClick={() => setFilter("budget")} title={AREAS.map(a => `${a.label}: ${money(Number(b.split[a.key]) || 0)}`).join("\n")}>
+                    <span className="apBudgetBar">{AREAS.map(a => { const v = Number(b.split[a.key]) || 0; return v ? <i key={a.key} style={{ background: a.color, flexGrow: v }} /> : null; })}{b.total > assigned && <i className="free" style={{ flexGrow: b.total - assigned }} />}</span>
+                    <span className="apBudgetText">{money(b.total)}{used > 0 && <> · {money(used)} committed</>}</span>
+                    {over.length > 0 && <span className="apBudgetOver">Over in {over.map(a => a.label).join(", ")}</span>}
+                  </button>;
+                })()}
                 {canAdd && <button className="apAdd" onClick={() => addRow(m)} aria-label={`Add a date in ${label}`}><Plus size={15} /></button>}
               </div>
               {list.length === 0 ? <p className="apQuiet apNone">Nothing planned yet.</p> :
