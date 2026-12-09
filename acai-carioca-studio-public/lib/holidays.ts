@@ -35,12 +35,14 @@ export function usHolidays(year: number): Holiday[] {
   if (hit) return hit;
   const thanksgiving = nthWeekday(year, 11, 4, 4);
   const blackFriday = new Date(Date.UTC(year, 10, thanksgiving + 1));
+  const smallBizSaturday = new Date(Date.UTC(year, 10, thanksgiving + 2));
   const cyberMonday = new Date(Date.UTC(year, 10, thanksgiving + 4));
   const fromDate = (d: Date) => iso(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate());
   const e = easter(year);
   const list: Holiday[] = [
     { date: iso(year, 1, 1), name: "New Year's Day", kind: "holiday" },
     { date: iso(year, 1, nthWeekday(year, 1, 1, 3)), name: "Martin Luther King Jr. Day", kind: "holiday" },
+    { date: iso(year, 2, nthWeekday(year, 2, 0, 2)), name: "Super Bowl Sunday", kind: "observance" },
     { date: iso(year, 2, 14), name: "Valentine's Day", kind: "observance" },
     { date: iso(year, 2, nthWeekday(year, 2, 1, 3)), name: "Presidents' Day", kind: "holiday" },
     { date: iso(year, 3, 17), name: "St. Patrick's Day", kind: "observance" },
@@ -51,12 +53,14 @@ export function usHolidays(year: number): Holiday[] {
     { date: iso(year, 6, nthWeekday(year, 6, 0, 3)), name: "Father's Day", kind: "observance" },
     { date: iso(year, 6, 19), name: "Juneteenth", kind: "holiday" },
     { date: iso(year, 7, 4), name: "Independence Day", kind: "holiday" },
+    { date: iso(year, 7, nthWeekday(year, 7, 0, 3)), name: "National Ice Cream Day", kind: "observance" },
     { date: iso(year, 9, nthWeekday(year, 9, 1, 1)), name: "Labor Day", kind: "holiday" },
     { date: iso(year, 10, nthWeekday(year, 10, 1, 2)), name: "Columbus / Indigenous Peoples' Day", kind: "holiday" },
     { date: iso(year, 10, 31), name: "Halloween", kind: "observance" },
     { date: iso(year, 11, 11), name: "Veterans Day", kind: "holiday" },
     { date: iso(year, 11, thanksgiving), name: "Thanksgiving", kind: "holiday" },
     { date: fromDate(blackFriday), name: "Black Friday", kind: "observance" },
+    { date: fromDate(smallBizSaturday), name: "Small Business Saturday", kind: "observance" },
     { date: fromDate(cyberMonday), name: "Cyber Monday", kind: "observance" },
     { date: iso(year, 12, 24), name: "Christmas Eve", kind: "observance" },
     { date: iso(year, 12, 25), name: "Christmas Day", kind: "holiday" },
@@ -68,4 +72,31 @@ export function usHolidays(year: number): Holiday[] {
 
 export function holidaysOn(date: string): Holiday[] {
   return usHolidays(Number(date.slice(0, 4))).filter(h => h.date === date);
+}
+
+// Extra dates for the Annual Plan only (not shown on every client's calendar).
+// Comic-Con moves every year, so only confirmed years are listed here.
+const COMIC_CON: Record<number, string> = { 2027: "07-22" };
+
+export type PresetGroup = "us" | "brazil" | "sandiego";
+export type PlanPreset = { date: string; name: string; kind: "Holiday" | "Commercial"; group: PresetGroup };
+
+export function planPresets(year: number, groups: PresetGroup[]): PlanPreset[] {
+  const out: PlanPreset[] = [];
+  if (groups.includes("us"))
+    usHolidays(year).forEach(h => out.push({ date: h.date, name: h.name, kind: h.kind === "holiday" ? "Holiday" : "Commercial", group: "us" }));
+  if (groups.includes("brazil")) {
+    const e = easter(year);
+    const carnaval = new Date(Date.UTC(year, e.month - 1, e.day - 47));
+    out.push(
+      { date: iso(year, carnaval.getUTCMonth() + 1, carnaval.getUTCDate()), name: "Carnaval (Brazil)", kind: "Commercial", group: "brazil" },
+      { date: iso(year, 6, 24), name: "Festa Junina (Brazil)", kind: "Commercial", group: "brazil" },
+      { date: iso(year, 9, 7), name: "Brazilian Independence Day", kind: "Commercial", group: "brazil" }
+    );
+  }
+  if (groups.includes("sandiego")) {
+    out.push({ date: iso(year, 6, 21), name: "Start of summer", kind: "Commercial", group: "sandiego" });
+    if (COMIC_CON[year]) out.push({ date: `${year}-${COMIC_CON[year]}`, name: "Comic-Con San Diego", kind: "Commercial", group: "sandiego" });
+  }
+  return out.sort((a, b) => a.date.localeCompare(b.date));
 }
