@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import CampaignPicker from "./CampaignPicker";
 import { supabase } from "@/lib/supabase";
 import { uploadImage } from "@/lib/media";
 import { X, Upload, MessageSquare, Hash, FileText, Trash2, ChevronLeft, ChevronRight, Plus, Move, Send, Play, Instagram } from "lucide-react";
@@ -109,7 +110,7 @@ export default function PostEditor({ post, preset, locations = [], isApprover, w
   const [form, setForm] = useState({
     title: post?.title || "", date: post ? (post.publish_date || "") : (preset?.date || new Date().toISOString().slice(0, 10)),
     format: post?.format || preset?.format || "Post", location: post?.location || locations[0] || "Both", pillar: post?.pillar || "Product",
-    status: post?.status || "Idea", caption: post?.caption || ""
+    status: post?.status || "Idea", caption: post?.caption || "", campaign_id: (post as { campaign_id?: string | null } | null)?.campaign_id || ""
   });
   const [onGrid, setOnGrid] = useState(post ? post.on_grid !== false : true);
   const [crop, setCrop] = useState({ x: post?.crop_x ?? 50, y: post?.crop_y ?? 50 });
@@ -213,7 +214,7 @@ export default function PostEditor({ post, preset, locations = [], isApprover, w
       const payload = {
         ...fields, ...(resubmit ? { status: "Awaiting approval" } : {}), caption: form.caption || null, publish_date: date || null,
         image_url: urls[0] || "", extra_images: urls.slice(1), cover_url, video_url,
-        crop_x: crop.x, crop_y: crop.y, on_grid: isStory ? true : onGrid, workspace_id: workspaceId
+        crop_x: crop.x, crop_y: crop.y, on_grid: isStory ? true : onGrid, workspace_id: workspaceId, campaign_id: form.campaign_id || null
       };
       const result = post
         ? await supabase.from("posts").update(payload).eq("id", post.id).eq("workspace_id", workspaceId)
@@ -281,6 +282,7 @@ export default function PostEditor({ post, preset, locations = [], isApprover, w
             {locations.length > 0 && <label>Location<select value={form.location} onChange={e => setForm({ ...form, location: e.target.value })}>{(locations.includes(form.location) ? locations : [form.location, ...locations]).map(x => <option key={x}>{x}</option>)}</select></label>}
             <label>Content pillar<select value={form.pillar} onChange={e => setForm({ ...form, pillar: e.target.value })}>{pillars.map(x => <option key={x}>{x}</option>)}</select></label>
             <label>Status<select value={form.status} onChange={e => setForm({ ...form, status: e.target.value })}>{statusOptions(post?.status || "").map(x => <option key={x}>{x}</option>)}</select></label>
+            <label>Campaign<CampaignPicker workspaceId={workspaceId} value={form.campaign_id} onChange={v => setForm({ ...form, campaign_id: v })} /></label>
           </div>
 
           {form.format === "Reel" && (

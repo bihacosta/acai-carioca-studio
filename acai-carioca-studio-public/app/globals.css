@@ -1242,3 +1242,11 @@ button.dayHoliday,button.dayLead{border:0;width:100%;text-align:left;cursor:poin
 .cpOptional{font-style:normal;font-weight:400;text-transform:none;letter-spacing:0;color:var(--muted)}
 .cpStatus{cursor:pointer;appearance:auto}.cpStatus.stReady{background:var(--kEditorialBg);color:var(--kEditorial);border-color:transparent;font-weight:600}.cpStatus.stInprogress{background:var(--kCommercialBg);color:var(--kCommercial);border-color:transparent;font-weight:600}
 .cpSection h3+.cpChips,.cpSection h3+.cpGrid{margin-top:12px}
+/* Campaign panel: linked posts, emails and tasks */
+.cpSummary{display:flex;flex-wrap:wrap;gap:6px 18px;margin:12px 0 10px;font:400 13px var(--ui);color:var(--muted)}.cpSummary b{color:var(--wine);font-weight:600}
+.cpLinked{list-style:none;margin:0;padding:0;border-top:1px solid var(--hair)}
+.cpLinked li{display:grid;grid-template-columns:70px 1fr auto auto;gap:12px;align-items:baseline;padding:9px 0;border-bottom:1px solid var(--hair);font:400 13px var(--ui)}
+.cpLinked small{font:600 10px var(--ui);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.cpLinked b{font:400 15px var(--display);color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cpLinked span{color:var(--muted);font-size:12px}
+.cpLinked em{font-style:normal;font-size:12px;font-weight:600;color:var(--kCommercial)}.cpLinked li.done em{color:var(--kEditorial)}

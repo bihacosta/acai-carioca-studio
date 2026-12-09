@@ -13,6 +13,7 @@ import ReviewMedia from "./ReviewMedia";
 import ClientStudio, { type ClientProfile } from "./ClientStudio";
 import BrandKit from "./BrandKit";
 import AnnualPlan from "./AnnualPlan";
+import CampaignPicker from "./CampaignPicker";
 import InstagramPanel from "./InstagramPanel";
 import EmailPlanner, { type EmailCampaign, seriesLabel } from "./EmailPlanner";
 import { CalendarDays, Images, LayoutGrid, ListChecks, LogOut, Plus, Search, Upload, X, Check, Trash2, ClipboardList, BadgeCheck, MessageSquare, ChevronLeft, ChevronRight, Users, UserPlus, Clock, Mail, Link2, MoreHorizontal, Palette, Smartphone, Film, ChevronDown, Play, BookMarked, Instagram, CalendarRange } from "lucide-react";
@@ -61,7 +62,7 @@ export default function Home() {
   const [taskModal,setTaskModal] = useState(false);
   const [editingTask,setEditingTask] = useState<Task|null>(null);
   const [taskListFilter,setTaskListFilter] = useState("All lists");
-  const [taskForm,setTaskForm] = useState({title:"",details:"",list_name:"General",due_date:"",priority:"Normal" as "Low"|"Normal"|"High",assignee:""});
+  const [taskForm,setTaskForm] = useState({title:"",details:"",list_name:"General",due_date:"",priority:"Normal" as "Low"|"Normal"|"High",assignee:"",campaign_id:""});
   const [workspaceId,setWorkspaceId] = useState<string|null>(null);
   const [role,setRole] = useState<string>("");
   const [view,setView] = useState<"feed"|"calendar"|"library"|"brand"|"todo"|"approvals"|"team"|"bio"|"email"|"plan">("feed");
@@ -373,14 +374,14 @@ export default function Home() {
 
   function openTask(){
     setEditingTask(null);
-    setTaskForm({title:"",details:"",list_name:taskListFilter==="All lists"?"General":taskListFilter,due_date:"",priority:"Normal",assignee:""});
+    setTaskForm({title:"",details:"",list_name:taskListFilter==="All lists"?"General":taskListFilter,due_date:"",priority:"Normal",assignee:"",campaign_id:""});
     setTaskModal(true);
   }
   const readOnlyTask=(task:Task)=><article className={"taskCard"+(task.status==="Done"?" completedTask":"")} key={task.id}><div className="taskBody"><b>{task.title}</b>{task.status!=="Done"&&task.details&&<p>{task.details}</p>}<div className="taskMeta"><span>{task.list_name}</span>{task.status!=="Done"&&task.due_date&&<span>Due {new Date(task.due_date+"T12:00:00").toLocaleDateString("en-US",{month:"short",day:"numeric"})}</span>}{task.assignee&&<span>{task.assignee}</span>}{task.status!=="Done"&&<span className={"priority "+task.priority.toLowerCase()}>{task.priority}</span>}</div></div></article>;
   function openEditTask(task:Task){
     if(isApprover)return;
     setEditingTask(task);
-    setTaskForm({title:task.title,details:task.details||"",list_name:task.list_name,due_date:task.due_date||"",priority:task.priority,assignee:task.assignee||""});
+    setTaskForm({title:task.title,details:task.details||"",list_name:task.list_name,due_date:task.due_date||"",priority:task.priority,assignee:task.assignee||"",campaign_id:(task as {campaign_id?:string|null}).campaign_id||""});
     setTaskModal(true);
   }
   async function saveTask(e:React.FormEvent){
@@ -388,7 +389,7 @@ export default function Home() {
     if(!supabase||!workspaceId)return;
     setBusy(true);setNotice("");
     const fields={title:taskForm.title.trim(), list_name:taskForm.list_name.trim()||"General", due_date:taskForm.due_date||null, details:taskForm.details.trim()||null,
-      priority:taskForm.priority, assignee:taskForm.assignee.trim()||null};
+      priority:taskForm.priority, assignee:taskForm.assignee.trim()||null, campaign_id:taskForm.campaign_id||null};
     if(editingTask){
       const {data,error}=await supabase.from("tasks").update(fields).eq("id",editingTask.id).eq("workspace_id",workspaceId).select().single();
       if(error)setNotice(error.message);
@@ -893,7 +894,7 @@ export default function Home() {
       </div>
     </section>
     {modal&&workspaceId&&<PostEditor key={editing?.id||"new"} locations={currentClient?.locations||[]} post={editing} preset={editorPreset} isApprover={isApprover} workspaceId={workspaceId} userId={session.user.id} snippets={snippets} statusOptions={cur=>isApprover?statuses:editorStatuses(cur)} onClose={closeEditor} onSaved={editorSaved} onSnippetsChanged={loadSnippets} onOpenApprovals={()=>{closeEditor();setView("approvals");}}/>}
-    {taskModal&&<div className="modalBackdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setTaskModal(false)}}><form className="modal taskModal" onSubmit={saveTask}><div className="modalHead"><div><p className="eyebrow">Team checklist</p><h2>{editingTask?"Edit task":"Add a task"}</h2></div><button type="button" className="iconButton" onClick={()=>setTaskModal(false)}><X size={18}/></button></div><label>Task<input required autoFocus={!editingTask} value={taskForm.title} onChange={e=>setTaskForm({...taskForm,title:e.target.value})} placeholder="Ex: Approve next week's content"/></label><label>Notes<textarea rows={3} value={taskForm.details} onChange={e=>setTaskForm({...taskForm,details:e.target.value})} placeholder="Add a little context for the team…"/></label><div className="formGrid"><label>Checklist / project<input value={taskForm.list_name} onChange={e=>setTaskForm({...taskForm,list_name:e.target.value})} placeholder="Ex: November content"/></label><label>Due date<input type="date" value={taskForm.due_date} onChange={e=>setTaskForm({...taskForm,due_date:e.target.value})}/></label><label>Priority<select value={taskForm.priority} onChange={e=>setTaskForm({...taskForm,priority:e.target.value as Task["priority"]})}><option>Low</option><option>Normal</option><option>High</option></select></label><label>Assigned to<input value={taskForm.assignee} onChange={e=>setTaskForm({...taskForm,assignee:e.target.value})} placeholder="Name or email (optional)"/></label></div><div className="modalActions"><button type="button" className="secondary" onClick={()=>setTaskModal(false)}>Cancel</button><button className="primary" disabled={busy}>{busy?"Saving…":editingTask?"Save changes":"Add to checklist"}</button></div></form></div>}
+    {taskModal&&<div className="modalBackdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setTaskModal(false)}}><form className="modal taskModal" onSubmit={saveTask}><div className="modalHead"><div><p className="eyebrow">Team checklist</p><h2>{editingTask?"Edit task":"Add a task"}</h2></div><button type="button" className="iconButton" onClick={()=>setTaskModal(false)}><X size={18}/></button></div><label>Task<input required autoFocus={!editingTask} value={taskForm.title} onChange={e=>setTaskForm({...taskForm,title:e.target.value})} placeholder="Ex: Approve next week's content"/></label><label>Notes<textarea rows={3} value={taskForm.details} onChange={e=>setTaskForm({...taskForm,details:e.target.value})} placeholder="Add a little context for the team…"/></label><div className="formGrid"><label>Checklist / project<input value={taskForm.list_name} onChange={e=>setTaskForm({...taskForm,list_name:e.target.value})} placeholder="Ex: November content"/></label><label>Due date<input type="date" value={taskForm.due_date} onChange={e=>setTaskForm({...taskForm,due_date:e.target.value})}/></label><label>Priority<select value={taskForm.priority} onChange={e=>setTaskForm({...taskForm,priority:e.target.value as Task["priority"]})}><option>Low</option><option>Normal</option><option>High</option></select></label><label>Assigned to<input value={taskForm.assignee} onChange={e=>setTaskForm({...taskForm,assignee:e.target.value})} placeholder="Name or email (optional)"/></label><label>Campaign<CampaignPicker workspaceId={workspaceId||""} value={taskForm.campaign_id} onChange={v=>setTaskForm({...taskForm,campaign_id:v})}/></label></div><div className="modalActions"><button type="button" className="secondary" onClick={()=>setTaskModal(false)}>Cancel</button><button className="primary" disabled={busy}>{busy?"Saving…":editingTask?"Save changes":"Add to checklist"}</button></div></form></div>}
     {moreOpen&&<div className="modalBackdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setMoreOpen(false)}}><div className="modal moreSheet">
       <div className="moreUser"><span className="avatar">{session.user.email?.[0]?.toUpperCase()}</span><span>{session.user.email}</span></div>
       {(clients.length>1||isPlatformOwner||canManage)&&<button className="moreItem moreClientNow" onClick={()=>{setMoreOpen(false);setClientSheet(true);}}><span className="clientLogo">{currentClient?.logo_url?<img src={currentClient.logo_url} alt=""/>:<b>{currentClient?.name?.[0]||"?"}</b>}</span><span className="moreClientText"><small>Client</small>{currentClient?.name}</span><span className="moreSwitch">Switch</span></button>}
