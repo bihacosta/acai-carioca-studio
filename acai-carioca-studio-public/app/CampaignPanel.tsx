@@ -1,0 +1,153 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { X, Plus, Trash2, Lock, Unlock, Check } from "lucide-react";
+
+// A priority A date of the Annual plan, opened as a campaign:
+// owner, one-page brief, channel matrix and retro. Saved on the same annual_plan row.
+export type Brief = { objective?: string; message?: string; offer?: string; audience?: string; budget?: string; metric?: string };
+export type Channel = { channel: string; deliverable: string; owner: string; status: "To do" | "In progress" | "Ready" };
+export type Retro = { worked?: string; didnt?: string; repeat?: string };
+export type Campaign = { id: string; date: string; name: string; kind: string; owner: string | null; brief: Brief; channels: Channel[]; retro: Retro };
+
+export const DEFAULT_CHANNELS = ["Instagram", "Email (Square)", "Store & POS", "Loyalty", "Events", "Operations"];
+const STATUSES: Channel["status"][] = ["To do", "In progress", "Ready"];
+const BRIEF: { key: keyof Brief; label: string; hint: string }[] = [
+  { key: "objective", label: "Objective", hint: "What this campaign should achieve" },
+  { key: "message", label: "Key message", hint: "The one thing people should remember" },
+  { key: "offer", label: "Offer", hint: "Discount, gift, special flavour…" },
+  { key: "audience", label: "Audience", hint: "Who it speaks to" },
+  { key: "budget", label: "Budget", hint: "e.g. $500 for ads and print" },
+  { key: "metric", label: "How we measure it", hint: "e.g. loyalty sign-ups, sales that day" }
+];
+const RETRO: { key: keyof Retro; label: string }[] = [
+  { key: "worked", label: "What worked" },
+  { key: "didnt", label: "What didn't work" },
+  { key: "repeat", label: "What to repeat next year" }
+];
+
+export const channelProgress = (channels: Channel[] | null | undefined) => {
+  const used = (channels || []).filter(c => c.deliverable.trim());
+  return { ready: used.filter(c => c.status === "Ready").length, total: used.length };
+};
+
+const pretty = (iso: string) => new Date(iso + "T00:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+
+export default function CampaignPanel({ campaign, productionFrom, promotionFrom, canEdit, onClose, onSave }: {
+  campaign: Campaign; productionFrom: string; promotionFrom: string; canEdit: boolean;
+  onClose: () => void; onSave: (fields: { owner: string | null; brief: Brief; channels: Channel[]; retro: Retro }) => Promise<boolean>;
+}) {
+  const today = new Date().toISOString().slice(0, 10);
+  const frozen = today >= promotionFrom;
+  const over = today > campaign.date;
+  const [owner, setOwner] = useState(campaign.owner || "");
+  const [brief, setBrief] = useState<Brief>({ ...campaign.brief });
+  const [channels, setChannels] = useState<Channel[]>(campaign.channels?.length ? campaign.channels.map(c => ({ ...c }))
+    : DEFAULT_CHANNELS.map(channel => ({ channel, deliverable: "", owner: "", status: "To do" as const })));
+  const [retro, setRetro] = useState<Retro>({ ...campaign.retro });
+  const [offerUnlocked, setOfferUnlocked] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [dirty, setDirty] = useState(false);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && !busy) close(); };
+    window.addEventListener("keydown", onKey); return () => window.removeEventListener("keydown", onKey);
+  });
+
+  const touch = () => setDirty(true);
+  const setB = (k: keyof Brief, v: string) => { setBrief(b => ({ ...b, [k]: v })); touch(); };
+  const setR = (k: keyof Retro, v: string) => { setRetro(r => ({ ...r, [k]: v })); touch(); };
+  const setC = (i: number, k: keyof Channel, v: string) => { setChannels(cs => cs.map((c, j) => j === i ? { ...c, [k]: v } : c)); touch(); };
+
+  function close() {
+    if (dirty && canEdit && !window.confirm("Close without saving your changes?")) return;
+    onClose();
+  }
+
+  async function save() {
+    setBusy(true);
+    const clean = (o: Record<string, string | undefined>) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, (v || "").trim()]).filter(([, v]) => v));
+    const ok = await onSave({
+      owner: owner.trim() || null,
+      brief: clean(brief as Record<string, string>),
+      channels: channels.filter(c => c.channel.trim()).map(c => ({ channel: c.channel.trim(), deliverable: c.deliverable.trim(), owner: c.owner.trim(), status: c.status })),
+      retro: clean(retro as Record<string, string>)
+    });
+    setBusy(false);
+    if (ok) { setDirty(false); onClose(); }
+  }
+
+  const prog = channelProgress(channels);
+  const offerLocked = frozen && !offerUnlocked && !!campaign.brief.offer;
+
+  return (
+    <div className="cpBackdrop" onMouseDown={e => { if (e.target === e.currentTarget) close(); }}>
+      <aside className="cpPanel" role="dialog" aria-modal="true" aria-label={`Campaign: ${campaign.name}`}>
+        <header className="cpTop">
+          <div>
+            <p className="apEyebrow">Campaign · {pretty(campaign.date)}</p>
+            <h2>{campaign.name || "Untitled date"}</h2>
+            <p className="cpDates">
+              <span className={today >= productionFrom ? "past" : ""}>Brief closes {pretty(productionFrom)}</span>
+              <span className={frozen ? "past" : ""}>Offer frozen {pretty(promotionFrom)}</span>
+              {prog.total > 0 && <span>{prog.ready} of {prog.total} channels ready</span>}
+            </p>
+          </div>
+          <button className="cpClose" aria-label="Close" onClick={close}><X size={18} /></button>
+        </header>
+
+        <fieldset className="cpBody" disabled={!canEdit}>
+          <section className="cpSection">
+            <h3>Owner</h3>
+            <p className="cpHelp">One person answers for the whole campaign and brings in the other areas.</p>
+            <input className="cpField" value={owner} onChange={e => { setOwner(e.target.value); touch(); }} placeholder="Name or email" />
+          </section>
+
+          <section className="cpSection">
+            <h3>Brief</h3>
+            <p className="cpHelp">One page, closed by {pretty(productionFrom)}, when production starts.</p>
+            <div className="cpGrid">
+              {BRIEF.map(f => <label key={f.key} className={f.key === "objective" || f.key === "message" ? "wide" : ""}>
+                <span>{f.label}{f.key === "offer" && offerLocked && <em><Lock size={11} /> frozen</em>}</span>
+                <textarea rows={1} value={brief[f.key] || ""} placeholder={f.hint} disabled={f.key === "offer" && offerLocked} onChange={e => setB(f.key, e.target.value)} />
+                {f.key === "offer" && offerLocked && canEdit && <button type="button" className="cpUnlock" onClick={() => setOfferUnlocked(true)}><Unlock size={12} /> Promotion has started. Change the offer anyway</button>}
+              </label>)}
+            </div>
+          </section>
+
+          <section className="cpSection">
+            <h3>Channels</h3>
+            <p className="cpHelp">What each area delivers and who does it. Leave a channel empty if it isn't part of this campaign.</p>
+            <div className="cpMatrix">
+              <div className="cpRow cpHeadRow"><span>Channel</span><span>Delivers</span><span>Who</span><span>Status</span><span /></div>
+              {channels.map((c, i) => <div key={i} className={"cpRow st" + c.status.replace(" ", "")}>
+                <input value={c.channel} onChange={e => setC(i, "channel", e.target.value)} aria-label="Channel" />
+                <input value={c.deliverable} onChange={e => setC(i, "deliverable", e.target.value)} placeholder="e.g. 3 posts and a reel" aria-label={`${c.channel}: delivers`} />
+                <input value={c.owner} onChange={e => setC(i, "owner", e.target.value)} placeholder="Who" aria-label={`${c.channel}: who`} />
+                <select value={c.status} onChange={e => setC(i, "status", e.target.value)} aria-label={`${c.channel}: status`}>{STATUSES.map(s => <option key={s}>{s}</option>)}</select>
+                {canEdit ? <button type="button" className="apRemove" aria-label={`Remove ${c.channel}`} onClick={() => { setChannels(cs => cs.filter((_, j) => j !== i)); touch(); }}><Trash2 size={13} /></button> : <span />}
+              </div>)}
+              {canEdit && <button type="button" className="cpAddRow" onClick={() => { setChannels(cs => [...cs, { channel: "", deliverable: "", owner: "", status: "To do" }]); touch(); }}><Plus size={13} /> Add a channel</button>}
+            </div>
+          </section>
+
+          <section className={"cpSection" + (over ? " cpRetroNow" : "")}>
+            <h3>Retro</h3>
+            <p className="cpHelp">{over ? "The date has passed: take ten minutes with the team." : `Fill this in after ${pretty(campaign.date)}. It feeds next year's plan.`}</p>
+            <div className="cpGrid">
+              {RETRO.map(f => <label key={f.key} className="wide"><span>{f.label}</span>
+                <textarea rows={1} value={retro[f.key] || ""} onChange={e => setR(f.key, e.target.value)} /></label>)}
+            </div>
+          </section>
+        </fieldset>
+
+        <footer className="cpFoot">
+          {canEdit ? <>
+            <button className="secondary" onClick={close} disabled={busy}>Cancel</button>
+            <button className="primary" onClick={save} disabled={busy || !dirty}><Check size={15} /> {busy ? "Saving…" : "Save campaign"}</button>
+          </> : <button className="secondary" onClick={onClose}>Close</button>}
+        </footer>
+      </aside>
+    </div>
+  );
+}
