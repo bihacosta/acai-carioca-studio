@@ -12,7 +12,7 @@ import { B_READY_DAYS } from "./CampaignPanel";
 
 // A date from the client's Annual plan (or the standard US list when there is no plan for that year),
 // plus "start production" and "start promotion" reminders for priority A dates.
-type PlanKind = "Holiday" | "Commercial" | "Editorial";
+type PlanKind = "Holiday" | "Commercial" | "Editorial" | "Event";
 type CalDate = { key: string; date: string; name: string; kind: PlanKind; priority: string | null; lead?: "Production" | "Promotion" | "Ready by" };
 type PlanRow = { id: string; date: string; name: string; kind: PlanKind; priority: string | null };
 

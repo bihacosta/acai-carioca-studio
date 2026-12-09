@@ -8,11 +8,11 @@ import QuarterReview from "./QuarterReview";
 import { ensureCampaignTasks } from "@/lib/campaignTasks";
 import CampaignPanel, { channelProgress, B_READY_DAYS, type Brief, type Channel, type Retro } from "./CampaignPanel";
 
-type Kind = "Holiday" | "Commercial" | "Editorial";
+type Kind = "Holiday" | "Commercial" | "Editorial" | "Event";
 type Priority = "A" | "B" | "C" | null;
-export type PlanRow = { id: string; date: string; name: string; kind: Kind; priority: Priority; notes: string | null; owner?: string | null; brief?: Brief; channels?: Channel[]; retro?: Retro };
+export type PlanRow = { id: string; date: string; name: string; kind: Kind; priority: Priority; notes: string | null; created_by?: string | null; owner?: string | null; brief?: Brief; channels?: Channel[]; retro?: Retro };
 
-const KINDS: Kind[] = ["Holiday", "Commercial", "Editorial"];
+const KINDS: Kind[] = ["Holiday", "Commercial", "Editorial", "Event"];
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const GROUPS: { key: PresetGroup; label: string; hint: string }[] = [
   { key: "us", label: "US holidays and marketing dates", hint: "Federal holidays, Valentine's, Mother's Day, Black Friday…" },
@@ -31,8 +31,8 @@ export const shift = (iso: string, days: number) => {
 const pretty = (iso: string) => new Date(iso + "T00:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 const csvCell = (v: string) => /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
 
-export default function AnnualPlan({ workspaceId, userId, clientName, canEdit, onNotice, onTasksChanged }: {
-  workspaceId: string; userId: string; clientName: string; canEdit: boolean; onNotice: (msg: string) => void; onTasksChanged?: () => void;
+export default function AnnualPlan({ workspaceId, userId, clientName, canEdit, eventsMode = false, onNotice, onTasksChanged }: {
+  workspaceId: string; userId: string; clientName: string; canEdit: boolean; eventsMode?: boolean; onNotice: (msg: string) => void; onTasksChanged?: () => void;
 }) {
   const now = new Date();
   const [year, setYear] = useState(now.getMonth() >= 9 ? now.getFullYear() + 1 : now.getFullYear());
@@ -43,10 +43,13 @@ export default function AnnualPlan({ workspaceId, userId, clientName, canEdit, o
   const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
+  // Events people add dates and change only the ones they created; the marketing team changes everything.
+  const canAdd = canEdit || eventsMode;
+  const ce = (r: PlanRow) => canEdit || (eventsMode && r.created_by === userId);
 
   async function load() {
     if (!supabase) return;
-    const { data, error } = await supabase.from("annual_plan").select("id,date,name,kind,priority,notes,owner,brief,channels,retro")
+    const { data, error } = await supabase.from("annual_plan").select("id,date,name,kind,priority,notes,created_by,owner,brief,channels,retro")
       .eq("workspace_id", workspaceId).gte("date", `${year}-01-01`).lte("date", `${year}-12-31`).order("date").order("created_at");
     if (error) { onNotice("Could not load the annual plan: " + error.message); setRows([]); return; }
     setRows((data || []) as PlanRow[]);
@@ -71,8 +74,8 @@ export default function AnnualPlan({ workspaceId, userId, clientName, canEdit, o
     if (!supabase) return;
     const m = month ?? (year === now.getFullYear() ? now.getMonth() : 0);
     const { data, error } = await supabase.from("annual_plan")
-      .insert({ workspace_id: workspaceId, created_by: userId, date: `${year}-${String(m + 1).padStart(2, "0")}-01`, name: "", kind: "Editorial" })
-      .select("id,date,name,kind,priority,notes,owner,brief,channels,retro").single();
+      .insert({ workspace_id: workspaceId, created_by: userId, date: `${year}-${String(m + 1).padStart(2, "0")}-01`, name: "", kind: eventsMode ? "Event" : "Editorial" })
+      .select("id,date,name,kind,priority,notes,created_by,owner,brief,channels,retro").single();
     if (error) { onNotice("Could not add a line: " + error.message); return; }
     setRows(cur => [...(cur || []), data as PlanRow]);
   }
@@ -84,7 +87,7 @@ export default function AnnualPlan({ workspaceId, userId, clientName, canEdit, o
     const { error } = await supabase.from("annual_plan").update({ ...fields, updated_at: new Date().toISOString() }).eq("id", id).eq("workspace_id", workspaceId);
     if (error) { onNotice("Could not save: " + error.message); load(); return; }
     // A date that becomes A or B gets its campaign tasks in the To-do.
-    if (before && "priority" in fields && (fields.priority === "A" || fields.priority === "B") && fields.priority !== before.priority) {
+    if (canEdit && before && "priority" in fields && (fields.priority === "A" || fields.priority === "B") && fields.priority !== before.priority) {
       try {
         const n = await ensureCampaignTasks(workspaceId, userId, { ...before, ...fields });
         if (n) { onNotice(`${n} task${n === 1 ? "" : "s"} added to the To-do for ${before.name || "this date"}.`); onTasksChanged?.(); }
@@ -149,7 +152,7 @@ export default function AnnualPlan({ workspaceId, userId, clientName, canEdit, o
         </nav>
         <div className="apActions">
           {canEdit && rows && rows.length > 0 && <button onClick={() => setPicking(p => !p)}><CalendarRange size={14} /> Standard dates</button>}
-          {canEdit && <button onClick={() => addRow()}><Plus size={14} /> Add a date</button>}
+          {canAdd && <button onClick={() => addRow()}><Plus size={14} /> {eventsMode ? "Add an event" : "Add a date"}</button>}
           <button disabled={!rows?.length} onClick={download}><Download size={14} /> Download</button>
         </div>
       </header>
@@ -174,19 +177,19 @@ export default function AnnualPlan({ workspaceId, userId, clientName, canEdit, o
                 <span className="apMonthNo">{String(m + 1).padStart(2, "0")}</span>
                 <h3>{label}</h3>
                 <span className="apCount">{list.length ? plural(list.length) : ""}</span>
-                {canEdit && <button className="apAdd" onClick={() => addRow(m)} aria-label={`Add a date in ${label}`}><Plus size={15} /></button>}
+                {canAdd && <button className="apAdd" onClick={() => addRow(m)} aria-label={`Add a date in ${label}`}><Plus size={15} /></button>}
               </div>
               {list.length === 0 ? <p className="apQuiet apNone">Nothing planned yet.</p> :
                 <ul className="apList">{list.map(r => <li key={r.id} className={"apRow kind" + r.kind + (r.priority ? " prio" + r.priority : "")}>
                   <div className="apDate">
                     <b>{Number(r.date.slice(8, 10))}</b><small>{weekday(r.date)}</small>
-                    {canEdit && <input type="date" aria-label="Change date" value={r.date} min={`${year}-01-01`} max={`${year}-12-31`} onClick={openPicker} onChange={e => e.target.value && save(r.id, { date: e.target.value })} />}
+                    {ce(r) && <input type="date" aria-label="Change date" value={r.date} min={`${year}-01-01`} max={`${year}-12-31`} onClick={openPicker} onChange={e => e.target.value && save(r.id, { date: e.target.value })} />}
                   </div>
                   <div className="apMain">
-                    {canEdit
+                    {ce(r)
                       ? <input className="apName" defaultValue={r.name} placeholder="Name this date" onBlur={e => e.target.value !== r.name && save(r.id, { name: e.target.value.trim() })} />
                       : <p className="apName">{r.name}</p>}
-                    {canEdit
+                    {ce(r)
                       ? <textarea className="apNotes" rows={1} defaultValue={r.notes || ""} placeholder="Add a note: idea, offer, channels" onBlur={e => (e.target.value.trim() || null) !== r.notes && save(r.id, { notes: e.target.value.trim() || null })} />
                       : r.notes && <p className="apNotes">{r.notes}</p>}
                     {r.priority === "A" && <p className="apLead">Production from {pretty(shift(r.date, -7 * PRODUCTION_WEEKS))} <span>·</span> Promotion from {pretty(shift(r.date, -7 * PROMOTION_WEEKS))}</p>}
@@ -199,12 +202,12 @@ export default function AnnualPlan({ workspaceId, userId, clientName, canEdit, o
                   </div>
                   <div className="apType">
                     <i className={"kindDot kind" + r.kind} />
-                    {canEdit ? <select aria-label="Type" value={r.kind} onChange={e => save(r.id, { kind: e.target.value as Kind })}>{KINDS.map(k => <option key={k}>{k}</option>)}</select> : <span>{r.kind}</span>}
+                    {ce(r) ? <select aria-label="Type" value={r.kind} onChange={e => save(r.id, { kind: e.target.value as Kind })}>{KINDS.map(k => <option key={k}>{k}</option>)}</select> : <span>{r.kind}</span>}
                   </div>
                   <div className={"apPrio" + (r.priority ? " has" + r.priority : "")}>
-                    {canEdit ? <select aria-label="Priority" value={r.priority || ""} onChange={e => save(r.id, { priority: (e.target.value || null) as Priority })}><option value="">–</option><option>A</option><option>B</option><option>C</option></select> : <span>{r.priority || "–"}</span>}
+                    {ce(r) ? <select aria-label="Priority" value={r.priority || ""} onChange={e => save(r.id, { priority: (e.target.value || null) as Priority })}><option value="">–</option><option>A</option><option>B</option><option>C</option></select> : <span>{r.priority || "–"}</span>}
                   </div>
-                  {canEdit && <button className="apRemove" aria-label={`Remove ${r.name || "this date"}`} onClick={() => remove(r.id)}><Trash2 size={14} /></button>}
+                  {ce(r) && <button className="apRemove" aria-label={`Remove ${r.name || "this date"}`} onClick={() => remove(r.id)}><Trash2 size={14} /></button>}
                 </li>)}</ul>}
             </section>;
           })}
@@ -212,7 +215,7 @@ export default function AnnualPlan({ workspaceId, userId, clientName, canEdit, o
       {openId && (() => { const r = (rows || []).find(x => x.id === openId); if (!r) return null; return <CampaignPanel
         campaign={{ id: r.id, date: r.date, name: r.name, kind: r.kind, owner: r.owner || null, brief: r.brief || {}, channels: r.channels || [], retro: r.retro || {} }}
         level={r.priority === "B" ? "B" : "A"}
-        productionFrom={r.priority === "B" ? shift(r.date, -B_READY_DAYS) : shift(r.date, -7 * PRODUCTION_WEEKS)} promotionFrom={r.priority === "B" ? r.date : shift(r.date, -7 * PROMOTION_WEEKS)} canEdit={canEdit}
+        productionFrom={r.priority === "B" ? shift(r.date, -B_READY_DAYS) : shift(r.date, -7 * PRODUCTION_WEEKS)} promotionFrom={r.priority === "B" ? r.date : shift(r.date, -7 * PROMOTION_WEEKS)} canEdit={ce(r)}
         onClose={() => setOpenId(null)}
         onSave={async fields => {
           if (!supabase) return false;
