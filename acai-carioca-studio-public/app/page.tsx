@@ -13,6 +13,7 @@ import ReviewMedia from "./ReviewMedia";
 import ClientStudio, { type ClientProfile } from "./ClientStudio";
 import BrandKit from "./BrandKit";
 import AnnualPlan from "./AnnualPlan";
+import MonthPicker from "./MonthPicker";
 import CampaignPicker from "./CampaignPicker";
 import InstagramPanel from "./InstagramPanel";
 import EmailPlanner, { type EmailCampaign, seriesLabel } from "./EmailPlanner";
@@ -754,6 +755,7 @@ export default function Home() {
       <p className="sideLabel">Workspace</p>
       <button className={view==="feed"?"nav active":"nav"} onClick={()=>setView("feed")}><LayoutGrid size={17}/> <span className="navFull">Feed planner</span><span className="navShort">Feed</span></button>
       <button className={view==="calendar"?"nav active":"nav"} onClick={()=>setView("calendar")}><CalendarDays size={17}/> Calendar</button>
+      <button className={(view==="plan"?"nav active":"nav")+" tabMore"} onClick={()=>setView("plan")}><CalendarRange size={17}/> Annual plan</button>
       <button className={(view==="library"?"nav active":"nav")+" tabMore"} onClick={()=>setView("library")}><Images size={17}/> <span className="navFull">Creative library</span><span className="navShort">Library</span></button>
       <button className={view==="approvals"?"nav active":"nav"} onClick={()=>setView("approvals")}><BadgeCheck size={17}/> Approvals{allAwaiting>0&&<span className="navBadge">{allAwaiting}</span>}</button>
       {canManage&&<button className={(view==="team"?"nav active":"nav")+" tabMore"} onClick={()=>{setView("team");loadTeam();}}><Users size={17}/> Team{pendingPeople.length>0&&<span className="navBadge">{pendingPeople.length}</span>}</button>}
@@ -761,7 +763,6 @@ export default function Home() {
       <button className={(view==="email"?"nav active":"nav")+" tabMore"} onClick={()=>setView("email")}><Mail size={17}/> Email</button>
       {!isApprover&&<button className={(view==="bio"?"nav active":"nav")+" tabMore"} onClick={()=>setView("bio")}><Link2 size={17}/> Link in bio</button>}
       <button className={(view==="brand"?"nav active":"nav")+" tabMore"} onClick={()=>setView("brand")}><BookMarked size={17}/> Brand kit</button>
-      <button className={(view==="plan"?"nav active":"nav")+" tabMore"} onClick={()=>setView("plan")}><CalendarRange size={17}/> Annual plan</button>
       <button className={"nav moreTab"+(["library","brand","team","bio","email","plan"].includes(view)?" active":"")} onClick={()=>setMoreOpen(true)}><MoreHorizontal size={17}/> More{canManage&&pendingPeople.length>0&&<span className="navBadge">{pendingPeople.length}</span>}</button>
       <div className="sidebarBottom"><p className="eyebrow">Your team</p><div className="userLine"><span className="avatar">{session.user.email?.[0]?.toUpperCase()}</span><span>{session.user.email}</span></div><button className="nav signOutNav" onClick={()=>supabase?.auth.signOut()} ><LogOut size={16}/> Sign out</button></div>
     </aside>
@@ -819,7 +820,7 @@ export default function Home() {
             :<>{gridPosts.length===0&&drafts.length===0?<div className="empty"><Images size={28}/><h3>A blank canvas.</h3><p>Upload your first creative to begin building the grid.</p>{!isApprover&&<button className="primary" onClick={()=>openNew()}><Plus size={16}/> Add your first post</button>}</div>
             :<><p className="muted feedHint">{isApprover?"Tap a post to preview it.":<><span className="deskOnly">Drag to rearrange, or drag a draft onto the grid.</span><span className="phoneText">Press and hold a post to move it.</span></>}</p>
             <FeedGrid fallbackLogo={currentClient?.logo_url||null} posts={gridPosts} drafts={isApprover?[]:drafts} disabled={isApprover} mode={feedMode==="phone"?"phone":"grid"} profile={profile} showColors={showColors} onOpen={p=>openEdit(p as Post)} onReorder={saveOrder} onPlaceDraft={placeDraft} onMoveToDrafts={moveToDrafts}/></>}</>}</>}
-          {view==="calendar"&&<><div className="sectionHead"><div><h2>Monthly overview</h2></div><input className="monthInput" type="month" value={month} onChange={e=>setMonth(e.target.value)}/></div>
+          {view==="calendar"&&<><div className="sectionHead"><div><h2>Monthly overview</h2></div><MonthPicker value={month} onChange={setMonth}/></div>
             {!isApprover&&<p className="muted feedHint">Drag a post to another day to change its date.</p>}
             <CalendarBoard month={month} workspaceId={workspaceId||undefined} onPlanClick={()=>setView("plan")} emails={emails} onEmailClick={()=>setView("email")} posts={posts as any} tasks={isApprover?[]:tasks} canEdit={!isApprover} onOpen={p=>openEdit(p as Post)} onMove={movePostDate} onTaskClick={()=>setView("todo")}/></>}
           {view==="todo"&&<>
@@ -904,11 +905,11 @@ export default function Home() {
       <div className="moreUser"><span className="avatar">{session.user.email?.[0]?.toUpperCase()}</span><span>{session.user.email}</span></div>
       {(clients.length>1||isPlatformOwner||canManage)&&<button className="moreItem moreClientNow" onClick={()=>{setMoreOpen(false);setClientSheet(true);}}><span className="clientLogo">{currentClient?.logo_url?<img src={currentClient.logo_url} alt=""/>:<b>{currentClient?.name?.[0]||"?"}</b>}</span><span className="moreClientText"><small>Client</small>{currentClient?.name}</span><span className="moreSwitch">Switch</span></button>}
       <button className="moreItem" onClick={()=>{setView("email");setMoreOpen(false);}}><Mail size={18}/> Email</button>
+      <button className="moreItem" onClick={()=>{setView("plan");setMoreOpen(false);}}><CalendarRange size={18}/> Annual plan</button>
       <button className="moreItem" onClick={()=>{setView("library");setMoreOpen(false);}}><Images size={18}/> Creative library</button>
       {canManage&&<button className="moreItem" onClick={()=>{setView("team");loadTeam();setMoreOpen(false);}}><Users size={18}/> Team{pendingPeople.length>0&&<span className="navBadge">{pendingPeople.length}</span>}</button>}
       {!isApprover&&<button className="moreItem" onClick={()=>{setView("bio");setMoreOpen(false);}}><Link2 size={18}/> Link in bio</button>}
       <button className="moreItem" onClick={()=>{setView("brand");setMoreOpen(false);}}><BookMarked size={18}/> Brand kit</button>
-      <button className="moreItem" onClick={()=>{setView("plan");setMoreOpen(false);}}><CalendarRange size={18}/> Annual plan</button>
       <button className="moreItem danger" onClick={()=>supabase?.auth.signOut()}><LogOut size={18}/> Sign out</button>
       <button className="secondary" onClick={()=>setMoreOpen(false)}>Close</button>
     </div></div>}

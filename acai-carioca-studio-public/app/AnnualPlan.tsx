@@ -143,7 +143,7 @@ export default function AnnualPlan({ workspaceId, userId, clientName, canEdit, o
         </div>
         <nav className="apFilters" aria-label="Show">
           {(["all", "A", ...KINDS] as const).map(f => <button key={f} className={filter === f ? "on" : ""} onClick={() => setFilter(f)}>
-            {f !== "all" && f !== "A" && <i className={"kindDot kind" + f} />}{f === "all" ? "Everything" : f === "A" ? `Priority A · ${counts.A}` : f}
+            {f !== "all" && f !== "A" && <i className={"kindDot kind" + f} />}{f === "all" ? "Everything" : f === "A" ? <>Priority A<sup>{counts.A}</sup></> : f}
           </button>)}
           <button className={"apNext" + (filter === "next" ? " on" : "")} onClick={() => setFilter("next")}>Next 3 months</button>
         </nav>

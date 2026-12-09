@@ -1278,3 +1278,41 @@ button.dayHoliday,button.dayLead{border:0;width:100%;text-align:left;cursor:poin
 .qrSteps li button small{color:var(--muted)}
 .qrSteps li.past{opacity:.5}.qrSteps li.past b{text-decoration:line-through}
 @media(max-width:760px){.qrSteps li{grid-template-columns:90px 1fr}.qrSteps li button{grid-column:1/-1}}
+
+/* Calendar month switcher, in the app's look */
+.mp{position:relative;display:flex;align-items:center;gap:2px}
+.mpArrow{width:34px;height:34px;border:0;border-radius:50%;background:transparent;color:var(--muted);display:grid;place-items:center;transition:background-color .2s var(--ease),color .2s var(--ease)}
+.mpArrow:hover{background:var(--tint);color:var(--wine)}
+.mpLabel{border:0;background:transparent;padding:4px 10px;border-radius:12px;color:var(--wine);font:400 24px/1 var(--display);letter-spacing:-.4px;display:flex;align-items:baseline;gap:8px;min-width:190px;justify-content:center}
+.mpLabel i{font-style:italic}.mpLabel span{font-size:20px;color:var(--ink);opacity:.75;font-variant-numeric:lining-nums}
+.mpLabel:hover{background:var(--tint)}
+.mpToday{margin-left:8px;border:1px solid var(--hair2);background:var(--surface);color:var(--wine);border-radius:999px;padding:6px 13px;font:500 12px var(--ui);letter-spacing:.02em}.mpToday:hover{border-color:var(--wine)}
+.mpPop{position:absolute;top:calc(100% + 10px);right:0;z-index:30;width:290px;background:var(--surface);border:1px solid var(--hair);border-radius:var(--r-lg);box-shadow:var(--shadow-3);padding:16px;animation:cpFade .15s var(--ease)}
+.mpYear{display:flex;justify-content:space-between;align-items:center;margin:0 2px 12px}
+.mpYear b{font:400 26px var(--display);color:var(--wine);font-variant-numeric:lining-nums}
+.mpYear button{width:30px;height:30px;border:0;border-radius:50%;background:transparent;color:var(--muted);display:grid;place-items:center}.mpYear button:hover{background:var(--tint);color:var(--wine)}
+.mpGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.mpGrid button{border:0;background:transparent;border-radius:999px;padding:9px 0;font:italic 400 17px var(--display);color:var(--ink)}
+.mpGrid button:hover{background:var(--tint);color:var(--wine)}
+.mpGrid button.now{box-shadow:inset 0 0 0 1px var(--hair2)}
+.mpGrid button.on{background:var(--wine);color:#fffaf1}
+
+/* Annual plan header: serif tabs and refined buttons */
+.apFilters{gap:4px 26px}
+.apFilters button{font:italic 400 18px/1.2 var(--display);color:#9b8682;letter-spacing:-.1px;padding:4px 0 7px;border-bottom:1px solid transparent}
+.apFilters button:hover{color:var(--wine)}
+.apFilters button.on{color:var(--wine);border-bottom-color:var(--wine)}
+.apFilters button sup{font:600 10px var(--ui);font-style:normal;color:var(--muted);margin-left:3px;vertical-align:6px}
+.apFilters button.on sup{color:var(--wine2)}
+.apFilters .kindDot{width:7px;height:7px;margin-right:8px;vertical-align:3px}
+.apFilters .apNext{font:italic 400 17px var(--display);color:var(--wine);border:1px solid var(--wine);border-radius:999px;padding:6px 16px 7px;border-bottom:1px solid var(--wine)}
+.apFilters .apNext:hover{background:var(--tint)}
+.apFilters .apNext.on{background:var(--wine);color:#fffaf1}
+.apActions{gap:8px}
+.apActions button{border:1px solid var(--hair2);background:var(--surface);color:var(--wine);border-radius:999px;padding:8px 15px;font:500 12.5px var(--ui);letter-spacing:.02em;box-shadow:0 1px 2px rgba(58,28,34,.04)}
+.apActions button:hover{border-color:var(--wine);background:var(--surface)}
+.apActions button svg{opacity:.75}
+.apHint{font:italic 400 16px/1.55 var(--display);color:#8f7b77;letter-spacing:-.1px}
+.apHint b{font:600 13px var(--ui);font-style:normal;color:var(--wine);display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;border:1px solid var(--wine);margin:0 2px;vertical-align:1px}
+.qrIntro .apQuiet{font:italic 400 16px/1.55 var(--display);color:#8f7b77}
+@media(max-width:760px){.apFilters{gap:4px 18px}.apFilters button{font-size:16px}.mpLabel{min-width:0;font-size:21px}.mpPop{right:auto;left:0}}
