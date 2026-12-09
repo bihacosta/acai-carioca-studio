@@ -31,15 +31,15 @@ function usePlanDates(workspaceId: string | undefined, month: string) {
   const list = rows?.year === year ? rows.list : [];
   const hasPlan = list.some(r => r.date.startsWith(String(year)));
   const out: CalDate[] = [];
-  if (hasPlan) {
-    list.forEach(r => {
-      if (r.name.trim()) out.push({ key: r.id, date: r.date, name: r.name, kind: r.kind, priority: r.priority });
-      if (r.priority === "A") {
+  list.forEach(r => {
+    // Reminders always show, even in a year without its own plan (e.g. December before a planned January).
+    if (r.priority === "A") {
         out.push({ key: r.id + "p", date: shift(r.date, -7 * PRODUCTION_WEEKS), name: r.name || "Campaign", kind: r.kind, priority: "A", lead: "Production" });
         out.push({ key: r.id + "m", date: shift(r.date, -7 * PROMOTION_WEEKS), name: r.name || "Campaign", kind: r.kind, priority: "A", lead: "Promotion" });
-      }
-    });
-  } else if (rows) {
+    }
+    if (hasPlan && r.name.trim()) out.push({ key: r.id, date: r.date, name: r.name, kind: r.kind, priority: r.priority });
+  });
+  if (!hasPlan && rows) {
     usHolidays(year).forEach(h => out.push({ key: h.date + h.name, date: h.date, name: h.name, kind: h.kind === "holiday" ? "Holiday" : "Commercial", priority: null }));
   }
   return { on: (date: string) => out.filter(d => d.date === date), hasPlan };
