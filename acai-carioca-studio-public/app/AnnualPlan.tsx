@@ -125,7 +125,7 @@ export default function AnnualPlan({ workspaceId, userId, clientName, canEdit, o
           <button className="iconButton" aria-label="Next year" onClick={() => setYear(y => y + 1)}><ChevronRight size={16} /></button>
         </div>
         <div className="todoFilters">
-          {(["all", "A", ...KINDS] as const).map(f => <button key={f} className={"filterChip" + (filter === f ? " selected" : "")} onClick={() => setFilter(f)}>{f === "all" ? "Everything" : f === "A" ? `Priority A (${counts.A})` : f}</button>)}
+          {(["all", "A", ...KINDS] as const).map(f => <button key={f} className={"filterChip" + (filter === f ? " selected" : "")} onClick={() => setFilter(f)}>{f !== "all" && f !== "A" && <i className={"kindDot kind" + f} />}{f === "all" ? "Everything" : f === "A" ? `Priority A (${counts.A})` : f}</button>)}
         </div>
         <div className="planActions">
           {canEdit && rows && rows.length > 0 && <button className="secondary compact" onClick={() => setPicking(p => !p)}><CalendarRange size={15} /> Standard dates</button>}
@@ -152,14 +152,14 @@ export default function AnnualPlan({ workspaceId, userId, clientName, canEdit, o
               {list.length === 0 ? <p className="columnEmpty">Nothing planned yet</p> :
                 <div className="overviewTable planTable"><table>
                   <thead><tr><th>Date</th><th>Name</th><th>Type</th><th>Priority</th><th>Campaign notes</th>{canEdit && <th aria-label="Remove" />}</tr></thead>
-                  <tbody>{list.map(r => <tr key={r.id} className={r.priority ? "prio" + r.priority : ""}>
+                  <tbody>{list.map(r => <tr key={r.id} className={"kind" + r.kind + (r.priority ? " prio" + r.priority : "")}>
                     <td>{canEdit ? <input type="date" value={r.date} min={`${year}-01-01`} max={`${year}-12-31`} onChange={e => e.target.value && save(r.id, { date: e.target.value })} /> : pretty(r.date)}</td>
                     <td className="planName">{canEdit
                       ? <input defaultValue={r.name} placeholder="e.g. Summer menu launch" onBlur={e => e.target.value !== r.name && save(r.id, { name: e.target.value.trim() })} />
                       : <b>{r.name}</b>}
                       {r.priority === "A" && <small>Production from {pretty(shift(r.date, -7 * PRODUCTION_WEEKS))} · Promotion from {pretty(shift(r.date, -7 * PROMOTION_WEEKS))}</small>}
                     </td>
-                    <td>{canEdit ? <select value={r.kind} onChange={e => save(r.id, { kind: e.target.value as Kind })}>{KINDS.map(k => <option key={k}>{k}</option>)}</select> : r.kind}</td>
+                    <td>{canEdit ? <select className={"kindTag kind" + r.kind} value={r.kind} onChange={e => save(r.id, { kind: e.target.value as Kind })}>{KINDS.map(k => <option key={k}>{k}</option>)}</select> : <span className={"kindTag kind" + r.kind}>{r.kind}</span>}</td>
                     <td>{canEdit ? <select className="prioSelect" value={r.priority || ""} onChange={e => save(r.id, { priority: (e.target.value || null) as Priority })}><option value="">—</option><option>A</option><option>B</option><option>C</option></select> : (r.priority || "—")}</td>
                     <td className="planNotes">{canEdit
                       ? <input defaultValue={r.notes || ""} placeholder="Idea, offer, channels…" onBlur={e => (e.target.value.trim() || null) !== r.notes && save(r.id, { notes: e.target.value.trim() || null })} />
