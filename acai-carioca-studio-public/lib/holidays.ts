@@ -78,7 +78,13 @@ export function holidaysOn(date: string): Holiday[] {
 // Comic-Con moves every year, so only confirmed years are listed here.
 const COMIC_CON: Record<number, string> = { 2027: "07-22" };
 
-export type PresetGroup = "us" | "brazil" | "sandiego";
+export type PresetGroup = "us" | "seasons" | "brazil" | "sandiego";
+// Start of each season in the US (Pacific time): spring, summer, fall, winter.
+// Other years fall back to the usual dates, which can be a day off.
+const SEASONS: Record<number, [string, string, string, string]> = {
+  2026: ["03-20", "06-21", "09-22", "12-21"],
+  2027: ["03-20", "06-21", "09-22", "12-21"],
+};
 export type PlanPreset = { date: string; name: string; kind: "Holiday" | "Commercial"; group: PresetGroup };
 
 export function planPresets(year: number, groups: PresetGroup[]): PlanPreset[] {
@@ -94,8 +100,16 @@ export function planPresets(year: number, groups: PresetGroup[]): PlanPreset[] {
       { date: iso(year, 9, 7), name: "Brazilian Independence Day", kind: "Commercial", group: "brazil" }
     );
   }
+  if (groups.includes("seasons")) {
+    const [sp, su, fa, wi] = SEASONS[year] || ["03-20", "06-21", "09-22", "12-21"];
+    out.push(
+      { date: `${year}-${sp}`, name: "First day of spring", kind: "Commercial", group: "seasons" },
+      { date: `${year}-${su}`, name: "First day of summer", kind: "Commercial", group: "seasons" },
+      { date: `${year}-${fa}`, name: "First day of fall", kind: "Commercial", group: "seasons" },
+      { date: `${year}-${wi}`, name: "First day of winter", kind: "Commercial", group: "seasons" }
+    );
+  }
   if (groups.includes("sandiego")) {
-    out.push({ date: iso(year, 6, 21), name: "Start of summer", kind: "Commercial", group: "sandiego" });
     if (COMIC_CON[year]) out.push({ date: `${year}-${COMIC_CON[year]}`, name: "Comic-Con San Diego", kind: "Commercial", group: "sandiego" });
   }
   return out.sort((a, b) => a.date.localeCompare(b.date));
