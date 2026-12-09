@@ -22,7 +22,10 @@ export default function QuarterReview({ workspaceId, userId, canEdit, onOpen, on
   onOpen: (id: string, date: string) => void; onNotice: (msg: string) => void; onTasksChanged?: () => void;
 }) {
   const today = iso(new Date());
-  const until = shift(today, 92);
+  // Through the end of the third month after this one (Dec 9 → Mar 31), plus A campaigns
+  // whose production starts inside that window (e.g. an early-April date with production in February).
+  const until = (() => { const d = new Date(); return iso(new Date(Date.UTC(d.getFullYear(), d.getMonth() + 4, 0))); })();
+  const reach = shift(until, 42);
   const [rows, setRows] = useState<Row[] | null>(null);
   const [counts, setCounts] = useState<Record<string, Counts>>({});
   const [busy, setBusy] = useState(false);
@@ -30,9 +33,9 @@ export default function QuarterReview({ workspaceId, userId, canEdit, onOpen, on
   async function load() {
     if (!supabase) return;
     const { data, error } = await supabase.from("annual_plan").select("id,date,name,kind,priority,owner,brief,channels")
-      .eq("workspace_id", workspaceId).in("priority", ["A", "B"]).gte("date", today).lte("date", until).order("date");
+      .eq("workspace_id", workspaceId).in("priority", ["A", "B"]).gte("date", today).lte("date", reach).order("date");
     if (error) { onNotice("Could not load the next 3 months: " + error.message); setRows([]); return; }
-    const list = (data || []) as Row[];
+    const list = ((data || []) as Row[]).filter(r => r.date <= until || (r.priority === "A" && shift(r.date, -42) <= until));
     setRows(list);
     const ids = list.map(r => r.id);
     if (!ids.length) { setCounts({}); return; }
@@ -82,7 +85,7 @@ export default function QuarterReview({ workspaceId, userId, canEdit, onOpen, on
         return <li key={r.id} className={"qrCard kind" + r.kind + " prio" + r.priority}>
           <div className="qrWhen"><b>{pretty(r.date)}</b><span className={"qrPrio p" + r.priority}>{r.priority}</span></div>
           <div className="qrBody">
-            <h4>{r.name || "Untitled"}</h4>
+            <h4>{r.name || "Untitled"}{r.date > until && <small className="qrEarly">production starts in this window</small>}</h4>
             <p className="qrMeta">
               <span className={r.owner ? "" : "warn"}>{r.owner ? `Owner: ${r.owner}` : "No owner yet"}</span>
               {r.priority === "A" && <span className={filled >= 3 ? "" : "warn"}>Brief {filled}/6</span>}
