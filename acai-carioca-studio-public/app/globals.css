@@ -1065,3 +1065,18 @@ body{background:var(--bg);font-family:var(--ui);-webkit-font-smoothing:antialias
 .igTrials h3 small{font:500 14px var(--ui);color:var(--muted)}
 .igTrials>p{margin:0 0 16px;max-width:620px}
 .igBest.igTrial{top:auto;bottom:8px;background:var(--wine);color:#fffaf1}
+
+/* Annual plan */
+.planYear{display:flex;align-items:center;gap:10px}.planYear b{font:26px var(--display);color:var(--wine);min-width:62px;text-align:center}
+.planActions{display:flex;gap:8px;flex-wrap:wrap}.planActions .secondary{border-radius:var(--r-sm)}.planActions .secondary:disabled{opacity:.5}
+.planHint{margin:0 0 18px}
+.planMonth{margin:0 0 26px}.planMonthHead{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}.planMonthHead h3{font:22px var(--display);color:var(--wine);margin:0}.planMonthHead .textButton{margin:0;display:inline-flex;align-items:center;gap:4px}
+.planTable{background:var(--surface)}.planTable td{vertical-align:top;white-space:normal}.planTable td:first-child{white-space:nowrap}
+.planTable input,.planTable select{border:1px solid transparent;background:transparent;color:var(--ink);padding:6px 7px;border-radius:8px;font-size:13px;width:100%}
+.planTable input:hover,.planTable select:hover,.planTable input:focus,.planTable select:focus{border-color:var(--hair2);background:var(--surface);outline:0}
+.planTable input[type=date]{width:auto}.planName{min-width:200px}.planName small{display:block;font-size:11px;color:var(--wine2);margin:3px 7px 0}.planNotes{min-width:220px;width:40%}
+.prioSelect{font-weight:700;width:64px!important}.prioA td{background:#fbf1ee}.prioA .prioSelect{color:var(--wine)}.prioC td{color:var(--muted)}.prioC .planName input{color:var(--muted)}
+.planEmpty{display:flex;flex-direction:column;align-items:center;border-radius:var(--r-md)}
+.planPicker{display:flex;flex-direction:column;gap:10px;text-align:left;width:min(480px,100%);margin:6px auto 22px;background:var(--surface);border:1px solid var(--hair);border-radius:var(--r-md);padding:16px}
+.planGroup{display:flex;gap:10px;align-items:flex-start;cursor:pointer;color:var(--ink)}.planGroup input{margin-top:3px;accent-color:var(--wine)}.planGroup b{display:block;font-size:13px;color:var(--wine)}.planGroup small{font-size:11px;color:var(--muted)}
+.planPickerActions{display:flex;justify-content:flex-end;gap:8px;margin-top:4px}
