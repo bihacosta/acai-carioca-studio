@@ -3,11 +3,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { planPresets, type PresetGroup } from "@/lib/holidays";
-import { ChevronLeft, ChevronRight, Download, Plus, Trash2, CalendarRange } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, Plus, Trash2, CalendarRange, ArrowUpRight } from "lucide-react";
+import CampaignPanel, { channelProgress, type Brief, type Channel, type Retro } from "./CampaignPanel";
 
 type Kind = "Holiday" | "Commercial" | "Editorial";
 type Priority = "A" | "B" | "C" | null;
-export type PlanRow = { id: string; date: string; name: string; kind: Kind; priority: Priority; notes: string | null };
+export type PlanRow = { id: string; date: string; name: string; kind: Kind; priority: Priority; notes: string | null; owner?: string | null; brief?: Brief; channels?: Channel[]; retro?: Retro };
 
 const KINDS: Kind[] = ["Holiday", "Commercial", "Editorial"];
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -38,10 +39,11 @@ export default function AnnualPlan({ workspaceId, userId, clientName, canEdit, o
   const [groups, setGroups] = useState<PresetGroup[]>(["us", "seasons"]);
   const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [openId, setOpenId] = useState<string | null>(null);
 
   async function load() {
     if (!supabase) return;
-    const { data, error } = await supabase.from("annual_plan").select("id,date,name,kind,priority,notes")
+    const { data, error } = await supabase.from("annual_plan").select("id,date,name,kind,priority,notes,owner,brief,channels,retro")
       .eq("workspace_id", workspaceId).gte("date", `${year}-01-01`).lte("date", `${year}-12-31`).order("date").order("created_at");
     if (error) { onNotice("Could not load the annual plan: " + error.message); setRows([]); return; }
     setRows((data || []) as PlanRow[]);
@@ -67,7 +69,7 @@ export default function AnnualPlan({ workspaceId, userId, clientName, canEdit, o
     const m = month ?? (year === now.getFullYear() ? now.getMonth() : 0);
     const { data, error } = await supabase.from("annual_plan")
       .insert({ workspace_id: workspaceId, created_by: userId, date: `${year}-${String(m + 1).padStart(2, "0")}-01`, name: "", kind: "Editorial" })
-      .select("id,date,name,kind,priority,notes").single();
+      .select("id,date,name,kind,priority,notes,owner,brief,channels,retro").single();
     if (error) { onNotice("Could not add a line: " + error.message); return; }
     setRows(cur => [...(cur || []), data as PlanRow]);
   }
@@ -173,6 +175,9 @@ export default function AnnualPlan({ workspaceId, userId, clientName, canEdit, o
                       ? <textarea className="apNotes" rows={1} defaultValue={r.notes || ""} placeholder="Add a note: idea, offer, channels" onBlur={e => (e.target.value.trim() || null) !== r.notes && save(r.id, { notes: e.target.value.trim() || null })} />
                       : r.notes && <p className="apNotes">{r.notes}</p>}
                     {r.priority === "A" && <p className="apLead">Production from {pretty(shift(r.date, -7 * PRODUCTION_WEEKS))} <span>·</span> Promotion from {pretty(shift(r.date, -7 * PROMOTION_WEEKS))}</p>}
+                    {r.priority === "A" && (() => { const pg = channelProgress(r.channels); return <button type="button" className="apCampaign" onClick={() => setOpenId(r.id)}>
+                      <ArrowUpRight size={13} /> Campaign{r.owner ? <> <span>·</span> {r.owner}</> : <> <span>·</span> <i>no owner yet</i></>}{pg.total > 0 && <> <span>·</span> {pg.ready}/{pg.total} channels ready</>}{r.brief && Object.keys(r.brief).length === 0 && <> <span>·</span> <i>brief to write</i></>}
+                    </button>; })()}
                   </div>
                   <div className="apType">
                     <i className={"kindDot kind" + r.kind} />
@@ -186,6 +191,18 @@ export default function AnnualPlan({ workspaceId, userId, clientName, canEdit, o
             </section>;
           })}
         </>}
+      {openId && (() => { const r = (rows || []).find(x => x.id === openId); if (!r) return null; return <CampaignPanel
+        campaign={{ id: r.id, date: r.date, name: r.name, kind: r.kind, owner: r.owner || null, brief: r.brief || {}, channels: r.channels || [], retro: r.retro || {} }}
+        productionFrom={shift(r.date, -7 * PRODUCTION_WEEKS)} promotionFrom={shift(r.date, -7 * PROMOTION_WEEKS)} canEdit={canEdit}
+        onClose={() => setOpenId(null)}
+        onSave={async fields => {
+          if (!supabase) return false;
+          const { error } = await supabase.from("annual_plan").update({ ...fields, updated_at: new Date().toISOString() }).eq("id", r.id).eq("workspace_id", workspaceId);
+          if (error) { onNotice("Could not save the campaign: " + error.message); return false; }
+          setRows(cur => (cur || []).map(x => x.id === r.id ? { ...x, ...fields } : x));
+          onNotice(`Campaign saved: ${r.name}`);
+          return true;
+        }} />; })()}
     </div>
   );
 }
