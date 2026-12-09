@@ -13,8 +13,9 @@ const KINDS: Kind[] = ["Holiday", "Commercial", "Editorial"];
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const GROUPS: { key: PresetGroup; label: string; hint: string }[] = [
   { key: "us", label: "US holidays and marketing dates", hint: "Federal holidays, Valentine's, Mother's Day, Black Friday…" },
+  { key: "seasons", label: "Start of each season", hint: "First day of spring, summer, fall and winter" },
   { key: "brazil", label: "Brazilian dates", hint: "Carnaval, Festa Junina, Brazilian Independence Day" },
-  { key: "sandiego", label: "San Diego season", hint: "Start of summer, Comic-Con" }
+  { key: "sandiego", label: "San Diego season", hint: "Comic-Con" }
 ];
 // Campaign lead times for priority A dates
 const PRODUCTION_WEEKS = 6;
@@ -34,7 +35,7 @@ export default function AnnualPlan({ workspaceId, userId, clientName, canEdit, o
   const [year, setYear] = useState(now.getMonth() >= 9 ? now.getFullYear() + 1 : now.getFullYear());
   const [rows, setRows] = useState<PlanRow[] | null>(null);
   const [filter, setFilter] = useState<"all" | "A" | Kind>("all");
-  const [groups, setGroups] = useState<PresetGroup[]>(["us"]);
+  const [groups, setGroups] = useState<PresetGroup[]>(["us", "seasons"]);
   const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState(false);
 
