@@ -197,7 +197,7 @@ export default function AnnualPlan({ workspaceId, userId, clientName, canEdit, e
                       <ArrowUpRight size={13} /> Campaign{r.owner ? <> <span>·</span> {r.owner}</> : <> <span>·</span> <i>no owner yet</i></>}{pg.total > 0 && <> <span>·</span> {pg.ready}/{pg.total} channels ready</>}{r.brief && Object.keys(r.brief).length === 0 && <> <span>·</span> <i>brief to write</i></>}
                     </button>; })()}
                     {r.priority === "B" && <button type="button" className="apCampaign apPlanB" onClick={() => setOpenId(r.id)}>
-                      <ArrowUpRight size={13} /> Plan <span>·</span> ready by {pretty(shift(r.date, -B_READY_DAYS))}{r.owner && <> <span>·</span> {r.owner}</>}{(r.channels || []).length > 0 && <> <span>·</span> {(r.channels || [])[0].status}</>}
+                      <ArrowUpRight size={13} /> Plan <span>·</span> content due {pretty(shift(r.date, -B_READY_DAYS))}{r.owner && <> <span>·</span> {r.owner}</>}{(r.channels || []).length > 0 && <> <span>·</span> {(r.channels || [])[0].status}</>}
                     </button>}
                   </div>
                   <div className="apType">

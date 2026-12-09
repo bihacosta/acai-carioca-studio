@@ -1,6 +1,6 @@
 import { supabase } from "@/lib/supabase";
 
-// To-do tasks that come with a campaign: A gets production and promotion starts, B gets "content ready".
+// To-do tasks that come with a campaign: A gets production and promotion starts, B gets "prepare content".
 // Same lead times as the Annual plan (A: 6 and 3 weeks before, B: 7 days before).
 const shift = (iso: string, days: number) => {
   const d = new Date(iso + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + days);
@@ -15,7 +15,7 @@ export function tasksFor(r: CampaignRow) {
     { title: `Close the brief and start production: ${name}`, due_date: shift(r.date, -42), priority: "High" },
     { title: `Start promotion: ${name}`, due_date: shift(r.date, -21), priority: "High" }
   ];
-  if (r.priority === "B") return [{ title: `Content ready: ${name}`, due_date: shift(r.date, -7), priority: "Normal" }];
+  if (r.priority === "B") return [{ title: `Prepare content: ${name}`, due_date: shift(r.date, -7), priority: "Normal" }];
   return [];
 }
 

@@ -132,7 +132,7 @@ export default function CampaignPanel({ campaign, level = "A", productionFrom, p
           <div>
             <p className="apEyebrow">{isB ? "Priority B plan" : "Campaign"} · {pretty(campaign.date)}</p>
             <h2>{campaign.name || "Untitled date"}</h2>
-            {isB ? <p className="cpDates"><span className={today >= productionFrom ? "past" : ""}>Content ready by {pretty(productionFrom)}</span><span>{bStatus}</span></p> : <p className="cpDates">
+            {isB ? <p className="cpDates"><span className={today >= productionFrom ? "past" : ""}>Content due {pretty(productionFrom)}</span><span>{bStatus}</span></p> : <p className="cpDates">
               <span className={today >= productionFrom ? "past" : ""}>Brief closes {pretty(productionFrom)}</span>
               <span className={frozen ? "past" : ""}>Offer frozen {pretty(promotionFrom)}</span>
               {prog.total > 0 && <span>{prog.ready} of {prog.total} channels ready</span>}
@@ -144,7 +144,7 @@ export default function CampaignPanel({ campaign, level = "A", productionFrom, p
         {isB ? <fieldset className="cpBody" disabled={!canEdit}>
           <section className="cpSection">
             <h3>Who and what</h3>
-            <p className="cpHelp">A lighter plan for a B date: a post or a story, ready a week before.</p>
+            <p className="cpHelp">A lighter plan for a B date: a post or a story, due a week before.</p>
             <div className="cpGrid">
               <label><span>Owner</span><input className="cpField" value={owner} onChange={e => { setOwner(e.target.value); touch(); }} placeholder="Name or email" /></label>
               <label><span>Status</span><select className={"cpField cpStatus st" + bStatus.replace(" ", "")} value={bStatus} onChange={e => { setBStatus(e.target.value as Channel["status"]); touch(); }}>{STATUSES.map(x => <option key={x}>{x}</option>)}</select></label>
