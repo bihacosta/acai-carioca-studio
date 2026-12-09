@@ -18,10 +18,10 @@ const GROUPS: { key: PresetGroup; label: string; hint: string }[] = [
   { key: "sandiego", label: "San Diego season", hint: "Comic-Con" }
 ];
 // Campaign lead times for priority A dates
-const PRODUCTION_WEEKS = 6;
-const PROMOTION_WEEKS = 3;
+export const PRODUCTION_WEEKS = 6;
+export const PROMOTION_WEEKS = 3;
 
-const shift = (iso: string, days: number) => {
+export const shift = (iso: string, days: number) => {
   const d = new Date(iso + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
 };
