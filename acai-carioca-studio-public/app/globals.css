@@ -1330,3 +1330,8 @@ button.dayHoliday,button.dayLead{border:0;width:100%;text-align:left;cursor:poin
 .markDot.holiday.kEvent{background:var(--kEvent);box-shadow:none}.markDot.holiday.lead.kEvent{background:transparent!important;box-shadow:inset 0 0 0 1.5px var(--kEvent)}
 .agendaHoliday.kEvent{background:var(--kEventBg);color:var(--kEvent);padding:8px 12px}
 .qrCard.kindEvent{border-left-color:var(--kEvent)}
+.qrSteps li{grid-template-columns:120px 290px 1fr}
+.qrStepWhat{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.qrStepStatus{font:600 11px var(--ui);font-style:normal;border-radius:999px;padding:2px 9px;letter-spacing:.01em}
+.qrStepStatus.todo{background:#f7e2dc;color:#9b493d}.qrStepStatus.doing{background:var(--kCommercialBg);color:var(--kCommercial)}.qrStepStatus.done{background:var(--kEditorialBg);color:var(--kEditorial)}
+@media(max-width:760px){.qrSteps li{grid-template-columns:90px 1fr}}

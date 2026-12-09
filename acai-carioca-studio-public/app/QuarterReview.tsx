@@ -17,6 +17,21 @@ const pretty = (s: string) => new Date(s + "T00:00:00Z").toLocaleDateString("en-
 const BRIEF_KEYS: (keyof Brief)[] = ["objective", "message", "offer", "audience", "budget", "metric"];
 const POST_DONE = ["Approved", "Scheduled", "Published"], EMAIL_DONE = ["Approved", "Scheduled", "Sent"];
 
+// Where each step really stands, so a deadline is never read as "done".
+function stepStatus(r: Row, what: string): { label: string; cls: string } {
+  const ch = (r.channels || []).filter(x => x.deliverable?.trim());
+  if (r.priority === "B") {
+    const st = ch[0]?.status;
+    return !ch.length ? { label: "Not planned", cls: "todo" } : st === "Ready" ? { label: "Ready", cls: "done" } : { label: st || "To do", cls: st === "In progress" ? "doing" : "todo" };
+  }
+  if (what === "Start production") {
+    const n = BRIEF_KEYS.filter(k => (r.brief?.[k] || "").trim()).length;
+    return n >= 6 ? { label: "Brief done", cls: "done" } : n ? { label: `Brief ${n}/6`, cls: "doing" } : { label: "No brief yet", cls: "todo" };
+  }
+  const ready = ch.filter(x => x.status === "Ready").length;
+  return !ch.length ? { label: "No channels yet", cls: "todo" } : ready === ch.length ? { label: "All channels ready", cls: "done" } : { label: `${ready}/${ch.length} channels ready`, cls: ready ? "doing" : "todo" };
+}
+
 export default function QuarterReview({ workspaceId, userId, canEdit, onOpen, onNotice, onTasksChanged, version }: {
   workspaceId: string; userId: string; canEdit: boolean; version: number;
   onOpen: (id: string, date: string) => void; onNotice: (msg: string) => void; onTasksChanged?: () => void;
@@ -79,13 +94,13 @@ export default function QuarterReview({ workspaceId, userId, canEdit, onOpen, on
         // Every production, promotion and "ready by" date in the window, in order: what to plan next.
         const steps = rows.flatMap(r => (r.priority === "A"
           ? [["Start production", shift(r.date, -42)], ["Start promotion", shift(r.date, -21)]]
-          : [["Content ready", shift(r.date, -7)]]).map(([what, d]) => ({ what, d, r })))
+          : [["Content due", shift(r.date, -7)]]).map(([what, d]) => ({ what, d, r })))
           .filter(x => x.d <= until).sort((a, b) => a.d.localeCompare(b.d));
         if (!steps.length) return null;
         return <section className="qrSteps">
           <h3>What to plan, in order</h3>
           <ol>{steps.map(x => <li key={x.r.id + x.what} className={(x.d < today ? "past" : "") + " p" + x.r.priority}>
-            <b>{pretty(x.d)}</b><span className="qrStepWhat">{x.what}</span>
+            <b>{pretty(x.d)}</b><span className="qrStepWhat">{x.what}{(() => { const st = stepStatus(x.r, x.what); return <i className={"qrStepStatus " + st.cls}>{st.label}</i>; })()}</span>
             <button type="button" onClick={() => onOpen(x.r.id, x.r.date)}>{x.r.name || "Untitled"}<small> · {x.r.priority} · {pretty(x.r.date)}</small></button>
           </li>)}</ol>
         </section>;
@@ -96,7 +111,7 @@ export default function QuarterReview({ workspaceId, userId, canEdit, onOpen, on
         const filled = BRIEF_KEYS.filter(k => (r.brief?.[k] || "").trim()).length;
         const ch = (r.channels || []).filter(x => x.deliverable?.trim());
         const ready = ch.filter(x => x.status === "Ready").length;
-        const lead = r.priority === "A" ? [["Production", shift(r.date, -42)], ["Promotion", shift(r.date, -21)]] : [["Ready by", shift(r.date, -7)]];
+        const lead = r.priority === "A" ? [["Production", shift(r.date, -42)], ["Promotion", shift(r.date, -21)]] : [["Content due", shift(r.date, -7)]];
         const late = lead.some(([, d]) => d < today) && (r.priority === "A" ? filled < 3 : ch.length === 0);
         return <li key={r.id} className={"qrCard kind" + r.kind + " prio" + r.priority}>
           <div className="qrWhen"><b>{pretty(r.date)}</b><span className={"qrPrio p" + r.priority}>{r.priority}</span></div>
