@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { planPresets, type PresetGroup } from "@/lib/holidays";
 import { ChevronLeft, ChevronRight, Download, Plus, Trash2, CalendarRange, ArrowUpRight } from "lucide-react";
-import CampaignPanel, { channelProgress, type Brief, type Channel, type Retro } from "./CampaignPanel";
+import CampaignPanel, { channelProgress, B_READY_DAYS, type Brief, type Channel, type Retro } from "./CampaignPanel";
 
 type Kind = "Holiday" | "Commercial" | "Editorial";
 type Priority = "A" | "B" | "C" | null;
@@ -178,6 +178,9 @@ export default function AnnualPlan({ workspaceId, userId, clientName, canEdit, o
                     {r.priority === "A" && (() => { const pg = channelProgress(r.channels); return <button type="button" className="apCampaign" onClick={() => setOpenId(r.id)}>
                       <ArrowUpRight size={13} /> Campaign{r.owner ? <> <span>·</span> {r.owner}</> : <> <span>·</span> <i>no owner yet</i></>}{pg.total > 0 && <> <span>·</span> {pg.ready}/{pg.total} channels ready</>}{r.brief && Object.keys(r.brief).length === 0 && <> <span>·</span> <i>brief to write</i></>}
                     </button>; })()}
+                    {r.priority === "B" && <button type="button" className="apCampaign apPlanB" onClick={() => setOpenId(r.id)}>
+                      <ArrowUpRight size={13} /> Plan <span>·</span> ready by {pretty(shift(r.date, -B_READY_DAYS))}{r.owner && <> <span>·</span> {r.owner}</>}{(r.channels || []).length > 0 && <> <span>·</span> {(r.channels || [])[0].status}</>}
+                    </button>}
                   </div>
                   <div className="apType">
                     <i className={"kindDot kind" + r.kind} />
@@ -193,14 +196,15 @@ export default function AnnualPlan({ workspaceId, userId, clientName, canEdit, o
         </>}
       {openId && (() => { const r = (rows || []).find(x => x.id === openId); if (!r) return null; return <CampaignPanel
         campaign={{ id: r.id, date: r.date, name: r.name, kind: r.kind, owner: r.owner || null, brief: r.brief || {}, channels: r.channels || [], retro: r.retro || {} }}
-        productionFrom={shift(r.date, -7 * PRODUCTION_WEEKS)} promotionFrom={shift(r.date, -7 * PROMOTION_WEEKS)} canEdit={canEdit}
+        level={r.priority === "B" ? "B" : "A"}
+        productionFrom={r.priority === "B" ? shift(r.date, -B_READY_DAYS) : shift(r.date, -7 * PRODUCTION_WEEKS)} promotionFrom={r.priority === "B" ? r.date : shift(r.date, -7 * PROMOTION_WEEKS)} canEdit={canEdit}
         onClose={() => setOpenId(null)}
         onSave={async fields => {
           if (!supabase) return false;
           const { error } = await supabase.from("annual_plan").update({ ...fields, updated_at: new Date().toISOString() }).eq("id", r.id).eq("workspace_id", workspaceId);
           if (error) { onNotice("Could not save the campaign: " + error.message); return false; }
           setRows(cur => (cur || []).map(x => x.id === r.id ? { ...x, ...fields } : x));
-          onNotice(`Campaign saved: ${r.name}`);
+          onNotice(`${r.priority === "B" ? "Plan" : "Campaign"} saved: ${r.name}`);
           return true;
         }} />; })()}
     </div>

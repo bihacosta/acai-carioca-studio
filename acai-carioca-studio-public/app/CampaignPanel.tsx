@@ -11,6 +11,9 @@ export type Retro = { worked?: string; didnt?: string; repeat?: string };
 export type Campaign = { id: string; date: string; name: string; kind: string; owner: string | null; brief: Brief; channels: Channel[]; retro: Retro };
 
 export const DEFAULT_CHANNELS = ["Instagram", "Email (Square)", "Store & POS", "Loyalty", "Events", "Operations"];
+// Priority B: a lighter plan, one post or story, content ready a week before.
+export const B_CHANNELS = ["Feed post", "Reel", "Stories", "Email", "In store"];
+export const B_READY_DAYS = 7;
 const STATUSES: Channel["status"][] = ["To do", "In progress", "Ready"];
 const BRIEF: { key: keyof Brief; label: string; hint: string }[] = [
   { key: "objective", label: "Objective", hint: "What this campaign should achieve" },
@@ -33,8 +36,8 @@ export const channelProgress = (channels: Channel[] | null | undefined) => {
 
 const pretty = (iso: string) => new Date(iso + "T00:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 
-export default function CampaignPanel({ campaign, productionFrom, promotionFrom, canEdit, onClose, onSave }: {
-  campaign: Campaign; productionFrom: string; promotionFrom: string; canEdit: boolean;
+export default function CampaignPanel({ campaign, level = "A", productionFrom, promotionFrom, canEdit, onClose, onSave }: {
+  campaign: Campaign; level?: "A" | "B"; productionFrom: string; promotionFrom: string; canEdit: boolean;
   onClose: () => void; onSave: (fields: { owner: string | null; brief: Brief; channels: Channel[]; retro: Retro }) => Promise<boolean>;
 }) {
   const today = new Date().toISOString().slice(0, 10);
@@ -42,6 +45,9 @@ export default function CampaignPanel({ campaign, productionFrom, promotionFrom,
   const over = today > campaign.date;
   const [owner, setOwner] = useState(campaign.owner || "");
   const [brief, setBrief] = useState<Brief>({ ...campaign.brief });
+  const isB = level === "B";
+  const [picked, setPicked] = useState<string[]>(isB ? (campaign.channels || []).map(c => c.channel) : []);
+  const [bStatus, setBStatus] = useState<Channel["status"]>((campaign.channels || [])[0]?.status || "To do");
   const [channels, setChannels] = useState<Channel[]>(campaign.channels?.length ? campaign.channels.map(c => ({ ...c }))
     : DEFAULT_CHANNELS.map(channel => ({ channel, deliverable: "", owner: "", status: "To do" as const })));
   const [retro, setRetro] = useState<Retro>({ ...campaign.retro });
@@ -70,7 +76,8 @@ export default function CampaignPanel({ campaign, productionFrom, promotionFrom,
     const ok = await onSave({
       owner: owner.trim() || null,
       brief: clean(brief as Record<string, string>),
-      channels: channels.filter(c => c.channel.trim()).map(c => ({ channel: c.channel.trim(), deliverable: c.deliverable.trim(), owner: c.owner.trim(), status: c.status })),
+      channels: isB ? picked.map(ch => ({ channel: ch, deliverable: "planned", owner: owner.trim(), status: bStatus }))
+        : channels.filter(c => c.channel.trim()).map(c => ({ channel: c.channel.trim(), deliverable: c.deliverable.trim(), owner: c.owner.trim(), status: c.status })),
       retro: clean(retro as Record<string, string>)
     });
     setBusy(false);
@@ -85,18 +92,37 @@ export default function CampaignPanel({ campaign, productionFrom, promotionFrom,
       <aside className="cpPanel" role="dialog" aria-modal="true" aria-label={`Campaign: ${campaign.name}`}>
         <header className="cpTop">
           <div>
-            <p className="apEyebrow">Campaign · {pretty(campaign.date)}</p>
+            <p className="apEyebrow">{isB ? "Priority B plan" : "Campaign"} · {pretty(campaign.date)}</p>
             <h2>{campaign.name || "Untitled date"}</h2>
-            <p className="cpDates">
+            {isB ? <p className="cpDates"><span className={today >= productionFrom ? "past" : ""}>Content ready by {pretty(productionFrom)}</span><span>{bStatus}</span></p> : <p className="cpDates">
               <span className={today >= productionFrom ? "past" : ""}>Brief closes {pretty(productionFrom)}</span>
               <span className={frozen ? "past" : ""}>Offer frozen {pretty(promotionFrom)}</span>
               {prog.total > 0 && <span>{prog.ready} of {prog.total} channels ready</span>}
-            </p>
+            </p>}
           </div>
           <button className="cpClose" aria-label="Close" onClick={close}><X size={18} /></button>
         </header>
 
-        <fieldset className="cpBody" disabled={!canEdit}>
+        {isB ? <fieldset className="cpBody" disabled={!canEdit}>
+          <section className="cpSection">
+            <h3>Who and what</h3>
+            <p className="cpHelp">A lighter plan for a B date: a post or a story, ready a week before.</p>
+            <div className="cpGrid">
+              <label><span>Owner</span><input className="cpField" value={owner} onChange={e => { setOwner(e.target.value); touch(); }} placeholder="Name or email" /></label>
+              <label><span>Status</span><select className={"cpField cpStatus st" + bStatus.replace(" ", "")} value={bStatus} onChange={e => { setBStatus(e.target.value as Channel["status"]); touch(); }}>{STATUSES.map(x => <option key={x}>{x}</option>)}</select></label>
+              <label className="wide"><span>Idea</span><textarea rows={1} value={brief.message || ""} placeholder="What the post or story says" onChange={e => setB("message", e.target.value)} /></label>
+              <label className="wide"><span>Offer <i className="cpOptional">optional</i></span><textarea rows={1} value={brief.offer || ""} placeholder="Only if there is one" onChange={e => setB("offer", e.target.value)} /></label>
+            </div>
+          </section>
+          <section className="cpSection">
+            <h3>Where it goes out</h3>
+            <div className="cpChips">{B_CHANNELS.map(ch => { const on = picked.includes(ch); return <button type="button" key={ch} className={on ? "on" : ""} aria-pressed={on} onClick={() => { setPicked(cur => on ? cur.filter(x => x !== ch) : [...cur, ch]); touch(); }}>{on && <Check size={12} />}{ch}</button>; })}</div>
+          </section>
+          <section className={"cpSection" + (over ? " cpRetroNow" : "")}>
+            <h3>How did it go?</h3>
+            <div className="cpGrid"><label className="wide"><textarea rows={1} value={retro.worked || ""} placeholder={over ? "One line is enough" : `After ${pretty(campaign.date)}`} onChange={e => setR("worked", e.target.value)} /></label></div>
+          </section>
+        </fieldset> : <fieldset className="cpBody" disabled={!canEdit}>
           <section className="cpSection">
             <h3>Owner</h3>
             <p className="cpHelp">One person answers for the whole campaign and brings in the other areas.</p>
@@ -139,12 +165,12 @@ export default function CampaignPanel({ campaign, productionFrom, promotionFrom,
                 <textarea rows={1} value={retro[f.key] || ""} onChange={e => setR(f.key, e.target.value)} /></label>)}
             </div>
           </section>
-        </fieldset>
+        </fieldset>}
 
         <footer className="cpFoot">
           {canEdit ? <>
             <button className="secondary" onClick={close} disabled={busy}>Cancel</button>
-            <button className="primary" onClick={save} disabled={busy || !dirty}><Check size={15} /> {busy ? "Saving…" : "Save campaign"}</button>
+            <button className="primary" onClick={save} disabled={busy || !dirty}><Check size={15} /> {busy ? "Saving…" : isB ? "Save plan" : "Save campaign"}</button>
           </> : <button className="secondary" onClick={onClose}>Close</button>}
         </footer>
       </aside>

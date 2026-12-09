@@ -8,11 +8,12 @@ import { thumbOf, framing, type FeedPost } from "./FeedGrid";
 import { usHolidays } from "@/lib/holidays";
 import { supabase } from "@/lib/supabase";
 import { PRODUCTION_WEEKS, PROMOTION_WEEKS, shift } from "./AnnualPlan";
+import { B_READY_DAYS } from "./CampaignPanel";
 
 // A date from the client's Annual plan (or the standard US list when there is no plan for that year),
 // plus "start production" and "start promotion" reminders for priority A dates.
 type PlanKind = "Holiday" | "Commercial" | "Editorial";
-type CalDate = { key: string; date: string; name: string; kind: PlanKind; priority: string | null; lead?: "Production" | "Promotion" };
+type CalDate = { key: string; date: string; name: string; kind: PlanKind; priority: string | null; lead?: "Production" | "Promotion" | "Ready by" };
 type PlanRow = { id: string; date: string; name: string; kind: PlanKind; priority: string | null };
 
 function usePlanDates(workspaceId: string | undefined, month: string) {
@@ -33,6 +34,7 @@ function usePlanDates(workspaceId: string | undefined, month: string) {
   const out: CalDate[] = [];
   list.forEach(r => {
     // Reminders always show, even in a year without its own plan (e.g. December before a planned January).
+    if (r.priority === "B") out.push({ key: r.id + "r", date: shift(r.date, -B_READY_DAYS), name: r.name || "Post", kind: r.kind, priority: "B", lead: "Ready by" });
     if (r.priority === "A") {
         out.push({ key: r.id + "p", date: shift(r.date, -7 * PRODUCTION_WEEKS), name: r.name || "Campaign", kind: r.kind, priority: "A", lead: "Production" });
         out.push({ key: r.id + "m", date: shift(r.date, -7 * PROMOTION_WEEKS), name: r.name || "Campaign", kind: r.kind, priority: "A", lead: "Promotion" });
@@ -129,7 +131,7 @@ export default function CalendarBoard({ month, posts, tasks, emails = [], canEdi
                 {marks.length > 3 && <small>+{marks.length - 3}</small>}
               </span>}
               {hol.map(h => h.lead
-                ? <button key={h.key} type="button" className={"dayLead k" + h.kind} onClick={e => { e.stopPropagation(); onPlanClick?.(); }} title={`Start ${h.lead.toLowerCase()} for ${h.name}`}><small>{h.lead}</small>{h.name}</button>
+                ? <button key={h.key} type="button" className={"dayLead k" + h.kind} onClick={e => { e.stopPropagation(); onPlanClick?.(); }} title={h.lead === "Ready by" ? `Content ready for ${h.name}` : `Start ${h.lead.toLowerCase()} for ${h.name}`}><small>{h.lead}</small>{h.name}</button>
                 : <button key={h.key} type="button" className={"dayHoliday k" + h.kind + (h.priority ? " prio" + h.priority : "")} onClick={e => { e.stopPropagation(); onPlanClick?.(); }} title={`${h.name} · ${h.kind}${h.priority ? " · Priority " + h.priority : ""}`}>{h.priority === "A" && <b>A</b>}{h.name}</button>)}
               {dp.map(p => <DayPost key={p.id} post={p} canEdit={canEdit} onOpen={() => onOpen(p)} />)}
               {emails.filter(m => m.send_date === date).map(m => <button key={m.id} type="button" className={"dayEmail" + (m.status === "Sent" ? " done" : "")} onClick={onEmailClick} title={`Email: ${m.subject || m.title} · ${m.status}`}>
@@ -142,7 +144,7 @@ export default function CalendarBoard({ month, posts, tasks, emails = [], canEdi
       </div>
       <section className="dayAgenda" aria-label={`Plan for ${selectedLabel}`}>
         <h3>{selectedLabel}</h3>
-        {dayHolidays.map(h => <p key={h.key} className={"agendaHoliday k" + h.kind + (h.lead ? " lead" : "")} onClick={onPlanClick}>{h.lead ? `Start ${h.lead.toLowerCase()}: ${h.name}` : h.name}<small>{h.lead ? "Priority A campaign" : h.kind + (h.priority ? " · Priority " + h.priority : "")}</small></p>)}
+        {dayHolidays.map(h => <p key={h.key} className={"agendaHoliday k" + h.kind + (h.lead ? " lead" : "")} onClick={onPlanClick}>{h.lead === "Ready by" ? `Content ready: ${h.name}` : h.lead ? `Start ${h.lead.toLowerCase()}: ${h.name}` : h.name}<small>{h.lead ? (h.priority === "B" ? "Priority B post" : "Priority A campaign") : h.kind + (h.priority ? " · Priority " + h.priority : "")}</small></p>)}
         {dayPosts.length + dayEmails.length + dayTasks.length === 0 ? <p className="agendaEmpty"><CalendarDays size={16} /> Nothing planned for this day.</p> : <ul>
           {dayPosts.map(p => { const src = thumbOf(p); return <li key={p.id}><button type="button" className={"agendaItem" + statusClass(p.status)} onClick={() => onOpen(p)}>
             {src ? <img src={src} alt="" style={{ objectPosition: framing(p) }} /> : <span className="agendaIcon" />}
