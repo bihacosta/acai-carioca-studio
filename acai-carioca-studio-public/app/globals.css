@@ -1233,3 +1233,12 @@ button.dayHoliday,button.dayLead{border:0;width:100%;text-align:left;cursor:poin
 .cpFoot{display:flex;justify-content:flex-end;gap:8px;padding:16px 36px;border-top:1px solid var(--hair);background:var(--surface2)}
 .cpBody:disabled input,.cpBody:disabled textarea,.cpBody:disabled select{background:transparent;border-color:transparent;padding-left:0}
 @media(max-width:760px){.cpTop,.cpFoot{padding-left:18px;padding-right:18px}.cpBody{padding:6px 18px 24px}.cpGrid{grid-template-columns:1fr}.cpRow{grid-template-columns:1fr 1fr;row-gap:6px}.cpHeadRow{display:none}.cpRow .apRemove{justify-self:end}.cpRetroNow{margin:0 -18px;padding:22px 18px}}
+/* Priority B: lighter plan */
+.apPlanB{border-style:dashed}
+.cpChips{display:flex;flex-wrap:wrap;gap:8px}
+.cpChips button{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--hair2);background:var(--surface);color:var(--muted);border-radius:999px;padding:7px 13px;font:500 13px var(--ui);cursor:pointer}
+.cpChips button.on{background:var(--wine);border-color:var(--wine);color:#fffaf1}
+.cpChips button:disabled{cursor:default}
+.cpOptional{font-style:normal;font-weight:400;text-transform:none;letter-spacing:0;color:var(--muted)}
+.cpStatus{cursor:pointer;appearance:auto}.cpStatus.stReady{background:var(--kEditorialBg);color:var(--kEditorial);border-color:transparent;font-weight:600}.cpStatus.stInprogress{background:var(--kCommercialBg);color:var(--kCommercial);border-color:transparent;font-weight:600}
+.cpSection h3+.cpChips,.cpSection h3+.cpGrid{margin-top:12px}
