@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
-import { uploadImage } from "@/lib/media";
+import { uploadImage, isPlayableVideo } from "@/lib/media";
 import FeedGrid, { type FeedPost } from "./FeedGrid";
 import PostEditor, { type Snippet } from "./PostEditor";
 import CalendarBoard from "./CalendarBoard";
@@ -855,7 +855,7 @@ export default function Home() {
                   <p className="reviewWhen">{p.publish_date?prettyDate(p.publish_date):"No date yet"} · {p.format}{p.location&&(currentClient?.locations?.length??0)>0?` · ${p.location}`:""}</p>
                   <h3>{p.title}</h3>
                   <span className="muted">{p.pillar}</span>
-                  {p.format==="Reel"&&(p.video_url&&/^https?:\/\//i.test(p.video_url)?<a className="videoLink" href={p.video_url} target="_blank" rel="noopener noreferrer"><Play size={16}/> Watch the video<small>Opens in a new tab</small></a>:<p className="muted videoMissing">No video link yet.</p>)}
+                  {p.format==="Reel"&&!isPlayableVideo(p.video_url)&&(p.video_url&&/^https?:\/\//i.test(p.video_url)?<a className="videoLink" href={p.video_url} target="_blank" rel="noopener noreferrer"><Play size={16}/> Watch the video<small>Opens in a new tab</small></a>:<p className="muted videoMissing">No video link yet.</p>)}
                   {p.caption?<p className="reviewCaption">{p.caption}</p>:<p className="reviewCaption muted">No caption yet.</p>}
                   {p.approval_note&&<p className="previousNote"><MessageSquare size={12}/> Previous feedback: {p.approval_note}</p>}
                   {canReview&&(changesFor===p.id?<div className="changesForm"><textarea rows={3} autoFocus value={reviewNote} onChange={e=>setReviewNote(e.target.value)} placeholder="What should change? (caption, image, date…)"/><div className="modalActions"><button className="secondary" onClick={()=>{setChangesFor(null);setReviewNote("");}}>Cancel</button><button className="primary" disabled={busy||!reviewNote.trim()} onClick={()=>{const note=reviewNote;decide(p.id,()=>review([p.id],"Changes requested",note));}}>Send feedback</button></div></div>

@@ -1,13 +1,53 @@
 import { supabase } from "@/lib/supabase";
 
-/** Upload an image to the shared "creative-assets" bucket and return its public URL. */
+/** Upload an image (or video) to the shared "creative-assets" bucket and return its public URL. */
 export async function uploadImage(file: File, userId: string): Promise<string> {
   if (!supabase) throw new Error("Supabase is not configured.");
   const ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
   const path = `${userId}/${crypto.randomUUID()}.${ext}`;
-  const { error } = await supabase.storage.from("creative-assets").upload(path, file, { upsert: false });
-  if (error) throw error;
+  const { error } = await supabase.storage.from("creative-assets").upload(path, file, { upsert: false, contentType: file.type || undefined });
+  if (error) {
+    if (/maximum allowed size|too large|413/i.test(error.message || ""))
+      throw new Error(`“${file.name}” is too big to upload (${Math.round(file.size / 1048576)} MB). Export a smaller version, or paste a video link instead.`);
+    throw error;
+  }
   return supabase.storage.from("creative-assets").getPublicUrl(path).data.publicUrl;
+}
+
+/** Upload a video file (same bucket as images). */
+export const uploadVideo = uploadImage;
+
+/** True when the link points straight at a video file the browser can play (an uploaded video, or a .mp4/.mov/.webm link). */
+export function isPlayableVideo(url?: string | null): boolean {
+  if (!url || !/^https?:\/\//i.test(url)) return false;
+  try {
+    const u = new URL(url);
+    return /\.(mp4|m4v|mov|webm)$/i.test(u.pathname);
+  } catch { return false; }
+}
+
+/** Grab a still from a video file (about 1 second in) to use as the Reel cover. Returns null if the browser can't read it. */
+export function videoFrame(file: File): Promise<File | null> {
+  return new Promise(resolve => {
+    const url = URL.createObjectURL(file);
+    const v = document.createElement("video");
+    let done = false;
+    const finish = (f: File | null) => { if (done) return; done = true; URL.revokeObjectURL(url); resolve(f); };
+    v.muted = true; v.playsInline = true; v.preload = "auto"; v.src = url;
+    v.onloadedmetadata = () => { v.currentTime = Math.min(1, (v.duration || 2) / 2); };
+    v.onseeked = () => {
+      try {
+        const canvas = document.createElement("canvas");
+        canvas.width = v.videoWidth; canvas.height = v.videoHeight;
+        const ctx = canvas.getContext("2d");
+        if (!ctx || !canvas.width) return finish(null);
+        ctx.drawImage(v, 0, 0);
+        canvas.toBlob(b => finish(b ? new File([b], "reel-cover.jpg", { type: "image/jpeg" }) : null), "image/jpeg", 0.88);
+      } catch { finish(null); }
+    };
+    v.onerror = () => finish(null);
+    setTimeout(() => finish(null), 8000);
+  });
 }
 
 const colorCache = new Map<string, string>();

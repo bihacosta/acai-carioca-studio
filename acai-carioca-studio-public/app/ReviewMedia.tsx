@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Play } from "lucide-react";
+import { isPlayableVideo } from "@/lib/media";
 
 /** Post media shown the way Instagram shows it: 4:5 frame, swipeable carousel, Reel cover with a play button. */
 export default function ReviewMedia({ title, format, image, extra = [], cover, video, onOpen }: {
@@ -13,6 +14,10 @@ export default function ReviewMedia({ title, format, image, extra = [], cover, v
   const startX = useRef<number | null>(null);
   const go = (d: number) => setI(cur => Math.min(slides.length - 1, Math.max(0, cur + d)));
   const safeVideo = video && /^https?:\/\//i.test(video) ? video : null;
+
+  // An uploaded video plays right here, Instagram-style.
+  if (isReel && safeVideo && isPlayableVideo(safeVideo))
+    return <div className="reviewMedia reel"><video src={safeVideo} poster={cover || image || undefined} controls playsInline preload="metadata" aria-label={title} /></div>;
 
   return (
     <div className={"reviewMedia" + (isReel ? " reel" : "")}
