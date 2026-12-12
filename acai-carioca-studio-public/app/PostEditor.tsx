@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import CampaignPicker from "./CampaignPicker";
 import { supabase } from "@/lib/supabase";
-import { uploadImage } from "@/lib/media";
+import { uploadImage, uploadVideo, isPlayableVideo, videoFrame } from "@/lib/media";
 import { X, Upload, MessageSquare, Hash, FileText, Trash2, ChevronLeft, ChevronRight, Plus, Move, Send, Play, Instagram } from "lucide-react";
 
 export type EditorPost = {
@@ -117,7 +117,9 @@ export default function PostEditor({ post, preset, locations = [], isApprover, w
   const [images, setImages] = useState<{ url: string; file?: File }[]>(() =>
     post ? [post.image_url, ...(post.extra_images || [])].filter(Boolean).map(url => ({ url })) : []);
   const [cover, setCover] = useState<{ url: string; file?: File } | null>(post?.cover_url ? { url: post.cover_url } : null);
-  const [videoUrl, setVideoUrl] = useState(post?.video_url || "");
+  // Reel video: either an uploaded file (plays right in the app) or a link (Drive, Dropbox…)
+  const [video, setVideo] = useState<{ url: string; file?: File } | null>(isPlayableVideo(post?.video_url) ? { url: post!.video_url! } : null);
+  const [videoUrl, setVideoUrl] = useState(isPlayableVideo(post?.video_url) ? "" : (post?.video_url || ""));
   const [slide, setSlide] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -159,8 +161,16 @@ export default function PostEditor({ post, preset, locations = [], isApprover, w
   const isStory = form.format === "Story";
   const frameSrc = isStory ? "" : ((form.format === "Reel" && cover?.url) || images[0]?.url || "");
 
+  async function chooseVideo(file: File) {
+    setVideo(cur => { if (cur?.file) URL.revokeObjectURL(cur.url); return { url: URL.createObjectURL(file), file }; });
+    setVideoUrl("");
+    setForm(f => ({ ...f, format: "Reel" }));
+    if (!cover) { const still = await videoFrame(file); if (still) setCover(c => c || { url: URL.createObjectURL(still), file: still }); }
+  }
   function addImages(files: FileList | null) {
     if (!files) return;
+    const vid = Array.from(files).find(f => f.type.startsWith("video/"));
+    if (vid) void chooseVideo(vid);
     const added = Array.from(files).filter(f => f.type.startsWith("image/")).map(file => ({ url: URL.createObjectURL(file), file }));
     setImages(list => [...list, ...added].slice(0, 10));
     if (added.length + images.length > 1 && form.format === "Post") setForm(f => ({ ...f, format: "Carousel" }));
@@ -199,7 +209,8 @@ export default function PostEditor({ post, preset, locations = [], isApprover, w
     if (!supabase || readOnly) return;
     // "Save & send back for approval" (a post that came back with changes requested)
     const resubmit = (e.nativeEvent as SubmitEvent).submitter?.getAttribute("data-resubmit") === "1";
-    if ((onGrid || isStory) && images.length === 0) { setError("Add at least one image, or switch to “Save as draft”."); return; }
+    const reelHasMedia = form.format === "Reel" && (!!cover || !!video);
+    if ((onGrid || isStory) && images.length === 0 && !reelHasMedia) { setError("Add at least one image or a video, or switch to “Save as draft”."); return; }
     if (form.caption.length > CAPTION_LIMIT) { setError(`Instagram captions can have up to ${CAPTION_LIMIT} characters.`); return; }
     setBusy(true); setError("");
     try {
@@ -208,12 +219,13 @@ export default function PostEditor({ post, preset, locations = [], isApprover, w
       let cover_url: string | null = null;
       if (form.format === "Reel" && cover) cover_url = cover.file ? await uploadImage(cover.file, userId) : cover.url;
       const link = videoUrl.trim();
-      const video_url = form.format === "Reel" && link ? (/^https?:\/\//i.test(link) ? link : "https://" + link) : null;
-      if (video_url) { try { new URL(video_url); } catch { throw new Error("The video link doesn't look right. Paste the full link, for example https://drive.google.com/…"); } }
+      let video_url = form.format === "Reel" && link ? (/^https?:\/\//i.test(link) ? link : "https://" + link) : null;
+      if (form.format === "Reel" && video) video_url = video.file ? await uploadVideo(video.file, userId) : video.url;
+      else if (video_url) { try { new URL(video_url); } catch { throw new Error("The video link doesn't look right. Paste the full link, for example https://drive.google.com/…"); } }
       const { date, ...fields } = form;
       const payload = {
         ...fields, ...(resubmit ? { status: "Awaiting approval" } : {}), caption: form.caption || null, publish_date: date || null,
-        image_url: urls[0] || "", extra_images: urls.slice(1), cover_url, video_url,
+        image_url: urls[0] || cover_url || "", extra_images: urls.slice(1), cover_url, video_url,
         crop_x: crop.x, crop_y: crop.y, on_grid: isStory ? true : onGrid, workspace_id: workspaceId, campaign_id: form.campaign_id || null
       };
       const result = post
@@ -268,8 +280,8 @@ export default function PostEditor({ post, preset, locations = [], isApprover, w
           </div>
         )}
         {!readOnly && images.length === 0 && (
-          <label className="uploadBox"><Upload size={22} /><b>Choose images</b><small>One for a post, up to 10 for a carousel · JPG, PNG or WebP</small>
-            <input type="file" accept="image/*" multiple onChange={e => addImages(e.target.files)} /></label>
+          <label className="uploadBox"><Upload size={22} /><b>Choose images or a video</b><small>One image for a post, up to 10 for a carousel, or a video for a Reel · JPG, PNG, WebP, MP4 or MOV</small>
+            <input type="file" accept="image/*,video/*" multiple onChange={e => addImages(e.target.files)} /></label>
         )}
 
         {frameSrc && <CropEditor src={frameSrc} x={crop.x} y={crop.y} disabled={readOnly} onChange={(x, y) => setCrop({ x, y })} />}
@@ -296,14 +308,27 @@ export default function PostEditor({ post, preset, locations = [], isApprover, w
               </div>
             </div>
           )}
-          {form.format === "Reel" && (readOnly
+          {form.format === "Reel" && video && (
+            <div className="videoBlock">
+              <video src={video.url} poster={cover?.url} controls playsInline preload="metadata" />
+              {!readOnly && <div className="coverActions">
+                <label className="secondary fileButton">Replace video<input type="file" accept="video/*" onChange={e => { const f = e.target.files?.[0]; if (f) void chooseVideo(f); }} /></label>
+                <button type="button" className="textButton" onClick={() => { if (video.file) URL.revokeObjectURL(video.url); setVideo(null); }}>Remove video</button>
+              </div>}
+            </div>
+          )}
+          {form.format === "Reel" && !video && (readOnly
             ? (post?.video_url && /^https?:\/\//i.test(post.video_url)
               ? <a className="videoLink" href={post.video_url} target="_blank" rel="noopener noreferrer"><Play size={16} /> Watch the video<small>Opens in a new tab</small></a>
               : <p className="muted videoMissing">No video link yet.</p>)
-            : <label className="videoField">Video link
+            : <div className="videoField">
+              <label className="secondary fileButton videoUpload"><Upload size={15} /> Upload the video<input type="file" accept="video/*" onChange={e => { const f = e.target.files?.[0]; if (f) void chooseVideo(f); }} /></label>
+              <small>MP4 or MOV. The approver can watch it right here in the app.</small>
+              <label className="videoField">…or paste a video link
                 <input type="url" inputMode="url" value={videoUrl} onChange={e => setVideoUrl(e.target.value)} placeholder="Google Drive, Dropbox, Frame.io or YouTube link" />
                 <small>Make sure the link is shared so the approver can open it.</small>
-              </label>)}
+              </label>
+            </div>)}
 
           <label className="captionLabel">Caption / creative notes
             <textarea ref={captionRef} rows={5} value={form.caption} onChange={e => setForm({ ...form, caption: e.target.value })} placeholder="Caption, CTA or notes for the team…" />

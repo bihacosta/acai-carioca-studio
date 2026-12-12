@@ -76,13 +76,13 @@ async function instagramReadyImage(url: string, opts: { feed: boolean; cropX: nu
 
 /** Instagram downloads the video itself, so it needs a direct link to the file. */
 function directVideoUrl(link: string | null) {
-  if (!link) throw new HttpError(400, "This Reel has no video yet. Add the video link in the editor.");
+  if (!link) throw new HttpError(400, "This Reel has no video yet. Upload the video (or add a video link) in the editor.");
   let u: URL;
   try { u = new URL(link); } catch { throw new HttpError(400, "The video link of this Reel doesn't look right."); }
   const host = u.hostname.replace(/^www\./, "");
   if (/(^|\.)dropbox\.com$/.test(host)) { u.searchParams.delete("dl"); u.searchParams.set("raw", "1"); return u.toString(); }
   if (/(^|\.)(drive|docs)\.google\.com$|(^|\.)youtube\.com$|^youtu\.be$|(^|\.)frame\.io$|(^|\.)f\.io$|(^|\.)vimeo\.com$|(^|\.)canva\.com$/.test(host))
-    throw new HttpError(400, "Instagram needs a direct link to the video file to publish a Reel. Google Drive, YouTube, Vimeo, Canva and Frame.io links don't work for this; a Dropbox link does.");
+    throw new HttpError(400, "Instagram needs a direct link to the video file to publish a Reel. Google Drive, YouTube, Vimeo, Canva and Frame.io links don't work for this; upload the video in the editor instead (or use a Dropbox link).");
   return u.toString();
 }
 

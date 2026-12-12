@@ -1379,3 +1379,9 @@ button.dayHoliday,button.dayLead{border:0;width:100%;text-align:left;cursor:poin
 .cpBudgetBar{display:flex;height:8px;border-radius:999px;background:var(--line);overflow:hidden}.cpBudgetBar em{display:block;height:100%}.cpBudgetBar em.other{background:#cdbdb3}
 .cpBudget li.over strong{color:#9b493d}.cpBudget li.over .cpBudgetBar{box-shadow:0 0 0 1.5px #c2412d}
 .cpWarn{color:#9b493d!important}
+
+/* Reel video uploaded into the app */
+.videoBlock{display:flex;flex-direction:column;gap:10px;align-items:flex-start}
+.videoBlock video{width:auto;max-width:100%;height:min(460px,60vh);aspect-ratio:9/16;object-fit:cover;background:#000;border-radius:var(--r-md)}
+.videoUpload{align-self:flex-start;display:inline-flex;align-items:center;gap:6px}
+.reviewMedia.reel video{width:100%;height:100%;object-fit:cover;background:#000;display:block}
