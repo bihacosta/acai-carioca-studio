@@ -7,7 +7,6 @@ import { ChevronLeft, ChevronRight, Download, Plus, Trash2, CalendarRange, Arrow
 import QuarterReview from "./QuarterReview";
 import BudgetTab from "./BudgetTab";
 import { AREAS, committed, loadBudget, money, type MonthBudget } from "@/lib/budget";
-import { ensureCampaignTasks } from "@/lib/campaignTasks";
 import CampaignPanel, { channelProgress, B_READY_DAYS, type Brief, type Channel, type Retro } from "./CampaignPanel";
 
 type Kind = "Holiday" | "Commercial" | "Editorial" | "Event";
@@ -94,13 +93,7 @@ export default function AnnualPlan({ workspaceId, userId, clientName, canEdit, e
     setRows(cur => (cur || []).map(r => r.id === id ? { ...r, ...fields } : r));
     const { error } = await supabase.from("annual_plan").update({ ...fields, updated_at: new Date().toISOString() }).eq("id", id).eq("workspace_id", workspaceId);
     if (error) { onNotice("Could not save: " + error.message); load(); return; }
-    // A date that becomes A or B gets its campaign tasks in the To-do.
-    if (canEdit && before && "priority" in fields && (fields.priority === "A" || fields.priority === "B") && fields.priority !== before.priority) {
-      try {
-        const n = await ensureCampaignTasks(workspaceId, userId, { ...before, ...fields });
-        if (n) { onNotice(`${n} task${n === 1 ? "" : "s"} added to the To-do for ${before.name || "this date"}.`); onTasksChanged?.(); }
-      } catch (e: any) { onNotice("Priority saved, but the To-do tasks could not be added: " + (e?.message || e)); }
-    }
+    // The To-do is not filled in automatically: Bianca adds the tasks she wants herself.
     setVersion(v => v + 1);
   }
 

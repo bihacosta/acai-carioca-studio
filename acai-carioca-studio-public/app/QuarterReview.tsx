@@ -2,8 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
-import { ensureCampaignTasks } from "@/lib/campaignTasks";
-import { ArrowUpRight, ListChecks } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import type { Brief, Channel } from "./CampaignPanel";
 
 // "Next 3 months": the A and B dates coming up, for the quarterly review with every area.
@@ -43,7 +42,6 @@ export default function QuarterReview({ workspaceId, userId, canEdit, onOpen, on
   const reach = shift(until, 42);
   const [rows, setRows] = useState<Row[] | null>(null);
   const [counts, setCounts] = useState<Record<string, Counts>>({});
-  const [busy, setBusy] = useState(false);
 
   async function load() {
     if (!supabase) return;
@@ -68,27 +66,13 @@ export default function QuarterReview({ workspaceId, userId, canEdit, onOpen, on
   }
   useEffect(() => { load(); }, [workspaceId, version]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  async function createMissing() {
-    if (!rows) return;
-    setBusy(true);
-    try {
-      let n = 0;
-      for (const r of rows) n += await ensureCampaignTasks(workspaceId, userId, r);
-      onNotice(n ? `${n} task${n === 1 ? "" : "s"} added to the To-do, in the Campaigns list.` : "Every campaign here already has its tasks.");
-      if (n) { onTasksChanged?.(); load(); }
-    } catch (e: any) { onNotice("Could not add the tasks: " + (e?.message || e)); }
-    setBusy(false);
-  }
-
   if (rows === null) return <p className="apQuiet">Loading…</p>;
   if (!rows.length) return <p className="apQuiet apNone">No A or B dates between {pretty(today)} and {pretty(until)}.</p>;
 
-  const missingTasks = rows.some(r => !counts[r.id] || counts[r.id].tasks[1] === 0);
   return (
     <div className="qr">
       <div className="qrIntro">
         <p className="apQuiet">From {pretty(today)} to {pretty(until)}: {(n => `${n} A campaign${n === 1 ? "" : "s"}`)(rows.filter(r => r.priority === "A").length)} and {(n => `${n} B date${n === 1 ? "" : "s"}`)(rows.filter(r => r.priority === "B").length)}. Go through them with every area: owner, brief, budget, stock and team.</p>
-        {canEdit && missingTasks && <button className="apCampaign" disabled={busy} onClick={createMissing}><ListChecks size={13} /> {busy ? "Adding…" : "Add the missing tasks to the To-do"}</button>}
       </div>
       {(() => {
         // Every production, promotion and "ready by" date in the window, in order: what to plan next.
