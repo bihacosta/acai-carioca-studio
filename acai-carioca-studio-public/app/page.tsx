@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
-import { uploadImage, isPlayableVideo } from "@/lib/media";
+import { uploadImage, isPlayableVideo, postThumb } from "@/lib/media";
 import FeedGrid, { type FeedPost } from "./FeedGrid";
 import PostEditor, { type Snippet } from "./PostEditor";
 import CalendarBoard from "./CalendarBoard";
@@ -787,7 +787,7 @@ export default function Home() {
               <div className="changesHead"><MessageSquare size={17}/><div><b>{changesCount===1?"1 item needs changes":`${changesCount} items need changes`}</b><small>Open each one, make the change, then click “Save & send back for approval”. It leaves this list.</small></div></div>
               <ul>
                 {changesPosts.map(p=><li key={p.id}>
-                  {(p.format==="Reel"&&p.cover_url)||p.image_url?<img src={(p.format==="Reel"&&p.cover_url)||p.image_url} alt=""/>:<span className="changesThumb"><Images size={18}/></span>}
+                  {postThumb(p)?<img src={postThumb(p)} alt=""/>:<span className="changesThumb"><Images size={18}/></span>}
                   <div className="changesInfo"><small>{prettyDate(p.publish_date)} · {p.format}</small><b>{p.title}</b>{p.approval_note&&<p>“{p.approval_note}”</p>}</div>
                   <button className="secondary" onClick={()=>openEdit(p)}>Open post</button>
                 </li>)}
@@ -802,7 +802,7 @@ export default function Home() {
               <div className="changesHead"><BadgeCheck size={17}/><div><b>{approvedCount===1?"1 item approved":`${approvedCount} items approved`}</b><small>Ready to schedule or publish.</small></div><button className="textButton" onClick={dismissApproved}><Check size={14}/> Got it</button></div>
               <ul>
                 {approvedPosts.map(p=><li key={p.id}>
-                  {(p.format==="Reel"&&p.cover_url)||p.image_url?<img src={(p.format==="Reel"&&p.cover_url)||p.image_url} alt=""/>:<span className="changesThumb"><Images size={18}/></span>}
+                  {postThumb(p)?<img src={postThumb(p)} alt=""/>:<span className="changesThumb"><Images size={18}/></span>}
                   <div className="changesInfo"><small>{prettyDate(p.publish_date)} · {p.format}</small><b>{p.title}</b>{p.approval_note&&<p>“{p.approval_note}”</p>}</div>
                   <button className="secondary" onClick={()=>openEdit(p)}>Open post</button>
                 </li>)}
@@ -882,7 +882,7 @@ export default function Home() {
                 </div>
               </article>)}</div></>}
             </>}
-            {browseDates&&reviewed.length>0&&<><div className="sectionHead reviewedHead"><div><p className="eyebrow">Also in these two weeks</p><h2>Other content</h2></div></div><div className="libraryList">{reviewed.map(p=><div className="libraryItem" key={p.id}><img src={p.image_url}/><div className="libraryInfo"><b>{p.title}</b><small>{prettyDate(p.publish_date)} · {p.format}{p.approval_note?" · “"+p.approval_note+"”":""}</small></div><span className={"statusPill"+(p.status==="Approved"?" ok":p.status==="Changes requested"?" warn":"")}>{p.status}</span><button className="iconButton" onClick={()=>openEdit(p)}>{readOnlyRole?"View":"Edit"}</button></div>)}</div></>}
+            {browseDates&&reviewed.length>0&&<><div className="sectionHead reviewedHead"><div><p className="eyebrow">Also in these two weeks</p><h2>Other content</h2></div></div><div className="libraryList">{reviewed.map(p=><div className="libraryItem" key={p.id}><img src={postThumb(p)}/><div className="libraryInfo"><b>{p.title}</b><small>{prettyDate(p.publish_date)} · {p.format}{p.approval_note?" · “"+p.approval_note+"”":""}</small></div><span className={"statusPill"+(p.status==="Approved"?" ok":p.status==="Changes requested"?" warn":"")}>{p.status}</span><button className="iconButton" onClick={()=>openEdit(p)}>{readOnlyRole?"View":"Edit"}</button></div>)}</div></>}
           </>}
           {view==="team"&&canManage&&<>
             <div className="sectionHead"><div><p className="eyebrow">Bring someone in</p><h2>Invite to {currentClient?.name||"this client"}</h2></div><span className="muted">We email them a link. They join this client as soon as they sign in with this email</span></div>
@@ -904,7 +904,7 @@ export default function Home() {
               <label className="checkLabel"><input type="checkbox" checked={filtered.length>0&&filtered.every(p=>selected.includes(p.id))} ref={el=>{if(el)el.indeterminate=selected.length>0&&!filtered.every(p=>selected.includes(p.id));}} onChange={e=>setSelected(e.target.checked?filtered.map(p=>p.id):[])}/> {selected.length?`${selected.length} selected`:"Select all"}</label>
               {selected.length>0&&<div className="bulkActions"><span className="muted">Set status to</span><select value={bulkStatus} onChange={e=>setBulkStatus(e.target.value)}>{editorStatuses("").map(st=><option key={st}>{st}</option>)}</select><button className="primary" disabled={busy} onClick={applyBulkStatus}><Check size={15}/> Apply to {selected.length}</button><button className="textButton" onClick={()=>setSelected([])}>Clear</button></div>}
             </div>}
-            <div className="libraryList">{filtered.map(p=><div className={"libraryItem"+(selected.includes(p.id)?" picked":"")} key={p.id}>{!readOnlyRole&&<input type="checkbox" className="rowCheck" aria-label={`Select ${p.title}`} checked={selected.includes(p.id)} onChange={e=>setSelected(cur=>e.target.checked?[...cur,p.id]:cur.filter(x=>x!==p.id))}/>}<img src={p.image_url}/><div className="libraryInfo"><b>{p.title}</b><small>{p.publish_date||"No date"} · {p.format}{p.location&&(currentClient?.locations?.length??0)>0?` · ${p.location}`:""}</small></div>{readOnlyRole?<><span className="statusPill">{p.status}</span><button className="iconButton" onClick={()=>openEdit(p)}>View</button></>:<><select value={p.status} onChange={e=>updateStatus(p,e.target.value)}>{editorStatuses(p.status).map(st=><option key={st}>{st}</option>)}</select><button className="iconButton" onClick={()=>openEdit(p)}>Edit</button>{canManage&&<button className="iconButton" onClick={()=>removePost(p)}>Delete</button>}</>}</div>)}</div></>}
+            <div className="libraryList">{filtered.map(p=><div className={"libraryItem"+(selected.includes(p.id)?" picked":"")} key={p.id}>{!readOnlyRole&&<input type="checkbox" className="rowCheck" aria-label={`Select ${p.title}`} checked={selected.includes(p.id)} onChange={e=>setSelected(cur=>e.target.checked?[...cur,p.id]:cur.filter(x=>x!==p.id))}/>}<img src={postThumb(p)}/><div className="libraryInfo"><b>{p.title}</b><small>{p.publish_date||"No date"} · {p.format}{p.location&&(currentClient?.locations?.length??0)>0?` · ${p.location}`:""}</small></div>{readOnlyRole?<><span className="statusPill">{p.status}</span><button className="iconButton" onClick={()=>openEdit(p)}>View</button></>:<><select value={p.status} onChange={e=>updateStatus(p,e.target.value)}>{editorStatuses(p.status).map(st=><option key={st}>{st}</option>)}</select><button className="iconButton" onClick={()=>openEdit(p)}>Edit</button>{canManage&&<button className="iconButton" onClick={()=>removePost(p)}>Delete</button>}</>}</div>)}</div></>}
         </>}
       </div>
     </section>

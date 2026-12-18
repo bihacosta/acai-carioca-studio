@@ -92,6 +92,20 @@ function checkCaption(caption: string) {
   if (tags > HASHTAG_LIMIT) throw new HttpError(400, `Instagram allows up to ${HASHTAG_LIMIT} hashtags; this caption has ${tags}.`);
 }
 
+const isVideoLink = (url: string) => { try { return /\.(mp4|m4v|mov|webm)$/i.test(new URL(url).pathname); } catch { return false; } };
+
+/**
+ * A carousel with videos: Instagram has to finish each video before the carousel itself can be made.
+ * While they're still processing, this "pending" marker goes back to the app, which asks again.
+ */
+const PENDING = "carousel:";
+async function finishCarousel(pending: string, caption: string, igUserId: string, token: string, deadline: number) {
+  const children = pending.slice(PENDING.length).split(",");
+  checkCaption(caption);
+  for (const id of children) if (!(await waitUntilReady(id, token, deadline))) return null;
+  return (await graph(`${igUserId}/media`, token, { media_type: "CAROUSEL", children: children.join(","), caption }, "POST")).id as string;
+}
+
 /** Step 1: create the Instagram container(s) for the post. Returns the container to publish. */
 async function createContainer(post: Post, igUserId: string, token: string, supabase: SupabaseClient, userId: string) {
   const caption = post.caption || "";
@@ -115,13 +129,22 @@ async function createContainer(post: Post, igUserId: string, token: string, supa
 
   // Post or Carousel
   if (!images.length) throw new HttpError(400, "This post has no image.");
-  if (images.length > CAROUSEL_LIMIT) throw new HttpError(400, `Instagram carousels can have up to ${CAROUSEL_LIMIT} images; this one has ${images.length}.`);
-  const ready: string[] = [];
-  for (const url of images) ready.push(await instagramReadyImage(url, { feed: true, ...crop }, supabase, userId));
-  if (ready.length === 1) return (await graph(`${igUserId}/media`, token, { image_url: ready[0], caption }, "POST")).id as string;
+  if (images.length > CAROUSEL_LIMIT) throw new HttpError(400, `Instagram carousels can have up to ${CAROUSEL_LIMIT} photos or videos; this one has ${images.length}.`);
+  const hasVideo = images.some(isVideoLink);
+  if (images.length === 1 && hasVideo) throw new HttpError(400, "A single video is published as a Reel. Change the format to Reel, or add more slides to make a carousel.");
+  if (images.length === 1) {
+    const image_url = await instagramReadyImage(images[0], { feed: true, ...crop }, supabase, userId);
+    return (await graph(`${igUserId}/media`, token, { image_url, caption }, "POST")).id as string;
+  }
   const children: string[] = [];
-  for (const image_url of ready) children.push((await graph(`${igUserId}/media`, token, { image_url, is_carousel_item: "true" }, "POST")).id);
-  return (await graph(`${igUserId}/media`, token, { media_type: "CAROUSEL", children: children.join(","), caption }, "POST")).id as string;
+  for (const url of images) {
+    const params: Record<string, string> = isVideoLink(url)
+      ? { media_type: "VIDEO", video_url: url, is_carousel_item: "true" }
+      : { image_url: await instagramReadyImage(url, { feed: true, ...crop }, supabase, userId), is_carousel_item: "true" };
+    children.push((await graph(`${igUserId}/media`, token, params, "POST")).id);
+  }
+  // The carousel itself is made in publishPost, once every video in it is ready.
+  return PENDING + children.join(",");
 }
 
 /** Step 2: wait for Instagram to finish processing, until the deadline. */
@@ -162,7 +185,12 @@ export async function publishPost(supabase: SupabaseClient, userId: string, work
   if (post.status === "Published") throw new HttpError(409, "This post is already marked as Published.");
   if (!PUBLISHABLE_STATUSES.includes(post.status)) throw new HttpError(400, "Only approved posts can be published. This one is “" + post.status + "”.");
 
-  const id = containerId || await createContainer(post as Post, conn.ig_user_id, token, supabase, userId);
+  let id = containerId || await createContainer(post as Post, conn.ig_user_id, token, supabase, userId);
+  if (id.startsWith(PENDING)) {
+    const carousel = await finishCarousel(id, post.caption || "", conn.ig_user_id, token, deadline);
+    if (!carousel) return { status: "processing", containerId: id };
+    id = carousel;
+  }
   if (!(await waitUntilReady(id, token, deadline))) return { status: "processing", containerId: id };
 
   const published = await graph(`${conn.ig_user_id}/media_publish`, token, { creation_id: id }, "POST");
