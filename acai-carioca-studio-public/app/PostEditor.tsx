@@ -16,6 +16,8 @@ export type Snippet = { id: string; kind: "caption" | "hashtags"; name: string; 
 type Comment = { id: string; author_id: string; author_email: string | null; body: string; created_at: string };
 
 const CAPTION_LIMIT = 2200, HASHTAG_LIMIT = 30;
+// Instagram takes up to 20 photos/videos in a carousel when posted from its app (10 when published from here).
+const SLIDE_LIMIT = 20, AUTO_PUBLISH_LIMIT = 10;
 const PUBLISHABLE = ["Approved", "Scheduled"];
 
 async function callApi(path: string, body: object) {
@@ -134,7 +136,8 @@ export default function PostEditor({ post, preset, locations = [], isApprover, i
   const [igUser, setIgUser] = useState<string | null>(null);
   const [publishing, setPublishing] = useState("");
   const [confirmPublish, setConfirmPublish] = useState(false);
-  const canPublish = !readOnly && !!post && PUBLISHABLE.includes(post.status) && post.format !== "Flyer" && !!igUser;
+  const tooManyToPublish = !!post && [post.image_url, ...(post.extra_images || [])].filter(Boolean).length > AUTO_PUBLISH_LIMIT;
+  const canPublish = !readOnly && !!post && PUBLISHABLE.includes(post.status) && post.format !== "Flyer" && !!igUser && !tooManyToPublish;
 
   useEffect(() => {
     if (!supabase || readOnly || !post || !PUBLISHABLE.includes(post.status)) return;
@@ -189,7 +192,7 @@ export default function PostEditor({ post, preset, locations = [], isApprover, i
     const videosAsSlides = slidesTakeVideo && (form.format === "Carousel" || images.length > 0 || all.length > 1);
     if (vids.length && !videosAsSlides) void chooseVideo(vids[0]);
     const added = all.filter(f => f.type.startsWith("image/") || (videosAsSlides && f.type.startsWith("video/"))).map(file => ({ url: URL.createObjectURL(file), file }));
-    setImages(list => [...list, ...added].slice(0, 10));
+    setImages(list => [...list, ...added].slice(0, SLIDE_LIMIT));
     if (added.length + images.length > 1 && form.format === "Post") setForm(f => ({ ...f, format: "Carousel" }));
   }
   function moveImage(i: number, dir: -1 | 1) {
@@ -302,12 +305,12 @@ export default function PostEditor({ post, preset, locations = [], isApprover, i
                 </div>
                 {i === 0 && <small>Cover</small>}
               </div>)}
-              {images.length < 10 && <label className="thumb addThumb"><Plus size={18} /><input type="file" accept={slidesTakeVideo ? "image/*,video/*" : "image/*"} multiple onChange={e => addImages(e.target.files)} /></label>}
+              {images.length < SLIDE_LIMIT && <label className="thumb addThumb"><Plus size={18} /><input type="file" accept={slidesTakeVideo ? "image/*,video/*" : "image/*"} multiple onChange={e => addImages(e.target.files)} /></label>}
             </div>}
           </div>
         )}
         {!readOnly && images.length === 0 && (
-          <label className="uploadBox"><Upload size={22} /><b>Choose images or a video</b><small>One image for a post, up to 10 photos or videos for a carousel, or one video for a Reel · JPG, PNG, WebP, MP4 or MOV</small>
+          <label className="uploadBox"><Upload size={22} /><b>Choose images or a video</b><small>One image for a post, up to 20 photos or videos for a carousel, or one video for a Reel · JPG, PNG, WebP, MP4 or MOV</small>
             <input type="file" accept="image/*,video/*" multiple onChange={e => addImages(e.target.files)} /></label>
         )}
 
@@ -389,6 +392,7 @@ export default function PostEditor({ post, preset, locations = [], isApprover, i
 
         {post && <Comments postId={post.id} workspaceId={workspaceId} userId={userId} canWrite={!isViewer} />}
 
+        {!readOnly && tooManyToPublish && igUser && <p className="muted">This carousel has more than {AUTO_PUBLISH_LIMIT} slides, so post it from the Instagram app (it takes up to {SLIDE_LIMIT}). Instagram only lets other apps publish up to {AUTO_PUBLISH_LIMIT}.</p>}
         {error && <p className="notice">{error}</p>}
         <div className="modalActions">
           {readOnly ? <>

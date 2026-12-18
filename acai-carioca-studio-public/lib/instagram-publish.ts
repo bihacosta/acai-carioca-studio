@@ -129,7 +129,7 @@ async function createContainer(post: Post, igUserId: string, token: string, supa
 
   // Post or Carousel
   if (!images.length) throw new HttpError(400, "This post has no image.");
-  if (images.length > CAROUSEL_LIMIT) throw new HttpError(400, `Instagram carousels can have up to ${CAROUSEL_LIMIT} photos or videos; this one has ${images.length}.`);
+  if (images.length > CAROUSEL_LIMIT) throw new HttpError(400, `Instagram only lets apps publish carousels of up to ${CAROUSEL_LIMIT} photos or videos; this one has ${images.length}. Post it from the Instagram app instead (it takes up to 20).`);
   const hasVideo = images.some(isVideoLink);
   if (images.length === 1 && hasVideo) throw new HttpError(400, "A single video is published as a Reel. Change the format to Reel, or add more slides to make a carousel.");
   if (images.length === 1) {
