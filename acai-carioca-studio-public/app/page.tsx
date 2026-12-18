@@ -597,8 +597,10 @@ export default function Home() {
   }
   async function removePost(post:Post){
     if(!supabase||!confirm("Delete this content item?"))return;
-    const {error}=await supabase.from("posts").delete().eq("id",post.id).eq("workspace_id",workspaceId);
-    if(error)setNotice(error.message);else setPosts(p=>p.filter(x=>x.id!==post.id));
+    const {data,error}=await supabase.from("posts").delete().eq("id",post.id).eq("workspace_id",workspaceId).select("id");
+    if(error)setNotice(error.message);
+    else if(!data||data.length===0)setNotice("Only the client's owner or an admin can delete content.");
+    else setPosts(p=>p.filter(x=>x.id!==post.id));
   }
   async function saveOrder(ordered:FeedPost[]){
     if(!supabase)return;
@@ -902,7 +904,7 @@ export default function Home() {
               <label className="checkLabel"><input type="checkbox" checked={filtered.length>0&&filtered.every(p=>selected.includes(p.id))} ref={el=>{if(el)el.indeterminate=selected.length>0&&!filtered.every(p=>selected.includes(p.id));}} onChange={e=>setSelected(e.target.checked?filtered.map(p=>p.id):[])}/> {selected.length?`${selected.length} selected`:"Select all"}</label>
               {selected.length>0&&<div className="bulkActions"><span className="muted">Set status to</span><select value={bulkStatus} onChange={e=>setBulkStatus(e.target.value)}>{editorStatuses("").map(st=><option key={st}>{st}</option>)}</select><button className="primary" disabled={busy} onClick={applyBulkStatus}><Check size={15}/> Apply to {selected.length}</button><button className="textButton" onClick={()=>setSelected([])}>Clear</button></div>}
             </div>}
-            <div className="libraryList">{filtered.map(p=><div className={"libraryItem"+(selected.includes(p.id)?" picked":"")} key={p.id}>{!readOnlyRole&&<input type="checkbox" className="rowCheck" aria-label={`Select ${p.title}`} checked={selected.includes(p.id)} onChange={e=>setSelected(cur=>e.target.checked?[...cur,p.id]:cur.filter(x=>x!==p.id))}/>}<img src={p.image_url}/><div className="libraryInfo"><b>{p.title}</b><small>{p.publish_date||"No date"} · {p.format}{p.location&&(currentClient?.locations?.length??0)>0?` · ${p.location}`:""}</small></div>{readOnlyRole?<><span className="statusPill">{p.status}</span><button className="iconButton" onClick={()=>openEdit(p)}>View</button></>:<><select value={p.status} onChange={e=>updateStatus(p,e.target.value)}>{editorStatuses(p.status).map(st=><option key={st}>{st}</option>)}</select><button className="iconButton" onClick={()=>openEdit(p)}>Edit</button><button className="iconButton" onClick={()=>removePost(p)}>Delete</button></>}</div>)}</div></>}
+            <div className="libraryList">{filtered.map(p=><div className={"libraryItem"+(selected.includes(p.id)?" picked":"")} key={p.id}>{!readOnlyRole&&<input type="checkbox" className="rowCheck" aria-label={`Select ${p.title}`} checked={selected.includes(p.id)} onChange={e=>setSelected(cur=>e.target.checked?[...cur,p.id]:cur.filter(x=>x!==p.id))}/>}<img src={p.image_url}/><div className="libraryInfo"><b>{p.title}</b><small>{p.publish_date||"No date"} · {p.format}{p.location&&(currentClient?.locations?.length??0)>0?` · ${p.location}`:""}</small></div>{readOnlyRole?<><span className="statusPill">{p.status}</span><button className="iconButton" onClick={()=>openEdit(p)}>View</button></>:<><select value={p.status} onChange={e=>updateStatus(p,e.target.value)}>{editorStatuses(p.status).map(st=><option key={st}>{st}</option>)}</select><button className="iconButton" onClick={()=>openEdit(p)}>Edit</button>{canManage&&<button className="iconButton" onClick={()=>removePost(p)}>Delete</button>}</>}</div>)}</div></>}
         </>}
       </div>
     </section>
