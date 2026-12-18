@@ -2,6 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import CampaignPicker from "./CampaignPicker";
+import { DndContext, MouseSensor, TouchSensor, KeyboardSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
+import { SortableContext, horizontalListSortingStrategy, useSortable, arrayMove, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 import { supabase } from "@/lib/supabase";
 import { uploadImage, uploadVideo, isPlayableVideo, videoFrame } from "@/lib/media";
 import { X, Upload, MessageSquare, Hash, FileText, Trash2, ChevronLeft, ChevronRight, Plus, Move, Send, Play, Instagram } from "lucide-react";
@@ -57,6 +60,18 @@ function CropEditor({ src, x, y, onChange, disabled }: { src: string; x: number;
         <p>This is exactly what shows in your Instagram grid (3:4). Drag the photo to keep logos and text inside.</p>
         {!disabled && (x !== 50 || y !== 50) && <button type="button" className="textButton" onClick={() => onChange(50, 50)}>Center again</button>}
       </div>
+    </div>
+  );
+}
+
+/* ---------- A carousel thumbnail you can drag to a new place ---------- */
+function SortableThumb({ id, active, children }: { id: string; active: boolean; children: React.ReactNode }) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id });
+  return (
+    <div ref={setNodeRef} {...attributes} {...listeners} title="Drag to change the order"
+      className={"thumb canDrag" + (active ? " on" : "") + (isDragging ? " dragging" : "")}
+      style={{ transform: CSS.Transform.toString(transform), transition }}>
+      {children}
     </div>
   );
 }
@@ -195,6 +210,20 @@ export default function PostEditor({ post, preset, locations = [], isApprover, i
     setImages(list => [...list, ...added].slice(0, SLIDE_LIMIT));
     if (added.length + images.length > 1 && form.format === "Post") setForm(f => ({ ...f, format: "Carousel" }));
   }
+  const sensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 6 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
+  );
+  function dropSlide({ active, over }: DragEndEvent) {
+    if (!over || active.id === over.id) return;
+    const from = images.findIndex(x => x.url === active.id), to = images.findIndex(x => x.url === over.id);
+    if (from < 0 || to < 0) return;
+    const shown = images[Math.min(slide, images.length - 1)]?.url;
+    const next = arrayMove(images, from, to);
+    setImages(next);
+    setSlide(Math.max(0, next.findIndex(x => x.url === shown)));
+  }
   function moveImage(i: number, dir: -1 | 1) {
     setImages(list => { const c = [...list]; const j = i + dir; if (j < 0 || j >= c.length) return c; [c[i], c[j]] = [c[j], c[i]]; return c; });
     setSlide(i + dir);
@@ -293,20 +322,24 @@ export default function PostEditor({ post, preset, locations = [], isApprover, i
                 <div className="carDots">{images.map((_, i) => <span key={i} className={i === Math.min(slide, images.length - 1) ? "on" : ""} />)}</div>
               </>}
             </div>
-            {!readOnly && <div className="thumbRow">
-              {images.map((img, i) => <div key={img.url} className={"thumb" + (i === slide ? " on" : "")}>
+            {!readOnly && <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={dropSlide}>
+            <SortableContext items={images.map(x => x.url)} strategy={horizontalListSortingStrategy}>
+            <div className="thumbRow">
+              {images.map((img, i) => <SortableThumb key={img.url} id={img.url} active={i === slide}>
                 {isVideoSlide(img)
-                  ? <>{stills[img.url] ? <img src={stills[img.url]} alt="" onClick={() => setSlide(i)} /> : <video src={img.url} muted playsInline preload="metadata" onClick={() => setSlide(i)} />}<span className="thumbPlay"><Play size={10} fill="currentColor" /></span></>
-                  : <img src={img.url} alt="" onClick={() => setSlide(i)} />}
-                <div className="thumbTools">
+                  ? <>{stills[img.url] ? <img src={stills[img.url]} alt="" draggable={false} onClick={() => setSlide(i)} /> : <video src={img.url} muted playsInline preload="metadata" onClick={() => setSlide(i)} />}<span className="thumbPlay"><Play size={10} fill="currentColor" /></span></>
+                  : <img src={img.url} alt="" draggable={false} onClick={() => setSlide(i)} />}
+                <div className="thumbTools" onMouseDown={e => e.stopPropagation()} onTouchStart={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}>
                   {i > 0 && <button type="button" aria-label="Move left" onClick={() => moveImage(i, -1)}><ChevronLeft size={12} /></button>}
                   <button type="button" aria-label="Remove image" onClick={() => { setImages(l => l.filter((_, j) => j !== i)); setSlide(0); }}><X size={12} /></button>
                   {i < images.length - 1 && <button type="button" aria-label="Move right" onClick={() => moveImage(i, 1)}><ChevronRight size={12} /></button>}
                 </div>
                 {i === 0 && <small>Cover</small>}
-              </div>)}
+              </SortableThumb>)}
               {images.length < SLIDE_LIMIT && <label className="thumb addThumb"><Plus size={18} /><input type="file" accept={slidesTakeVideo ? "image/*,video/*" : "image/*"} multiple onChange={e => addImages(e.target.files)} /></label>}
-            </div>}
+            </div>
+            </SortableContext>
+            </DndContext>}
           </div>
         )}
         {!readOnly && images.length === 0 && (
