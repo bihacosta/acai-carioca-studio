@@ -10,7 +10,7 @@ export async function POST(req: Request) {
     const { supabase, userId } = await asUser(req);
     const body = await req.json().catch(() => ({}));
     if (!isUuid(body.workspaceId) || !isUuid(body.postId)) throw new HttpError(400, "Invalid request.");
-    if (body.containerId != null && !(typeof body.containerId === "string" && /^\d{1,40}$/.test(body.containerId))) throw new HttpError(400, "Invalid request.");
+    if (body.containerId != null && !(typeof body.containerId === "string" && /^(\d{1,40}|carousel:\d{1,40}(,\d{1,40}){1,9})$/.test(body.containerId))) throw new HttpError(400, "Invalid request.");
     const result = await publishPost(supabase, userId, body.workspaceId, body.postId, body.containerId || undefined);
     return Response.json(result);
   } catch (e) { return errorResponse(e); }

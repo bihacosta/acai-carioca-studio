@@ -60,7 +60,7 @@ export async function POST(req: Request) {
       .order("publish_date", { ascending: true });
     if (postsError) return NextResponse.json({ error: postsError.message }, { status: 400 });
     posts = ((postsData || []) as (Post & { image_url: string | null; cover_url: string | null })[])
-      .map(p => ({ ...p, image: (p.format === "Reel" && p.cover_url) || p.image_url || null }));
+      .map(p => ({ ...p, image: ((p.format === "Reel" || /\.(mp4|m4v|mov|webm)(\?|$)/i.test(p.image_url || "")) && p.cover_url) || p.image_url || null }));
   }
   if (emailIds.length) {
     const { data: emailData, error: emailError } = await supabase

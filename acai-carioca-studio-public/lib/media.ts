@@ -3,7 +3,8 @@ import { supabase } from "@/lib/supabase";
 /** Upload an image (or video) to the shared "creative-assets" bucket and return its public URL. */
 export async function uploadImage(file: File, userId: string): Promise<string> {
   if (!supabase) throw new Error("Supabase is not configured.");
-  const ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
+  const fallback = file.type.startsWith("video/") ? "mp4" : "jpg";
+  const ext = (file.name.includes(".") ? file.name.split(".").pop()! : fallback).toLowerCase().replace(/[^a-z0-9]/g, "") || fallback;
   const path = `${userId}/${crypto.randomUUID()}.${ext}`;
   const { error } = await supabase.storage.from("creative-assets").upload(path, file, { upsert: false, contentType: file.type || undefined });
   if (error) {
@@ -26,13 +27,21 @@ export function isPlayableVideo(url?: string | null): boolean {
   } catch { return false; }
 }
 
-/** Grab a still from a video file (about 1 second in) to use as the Reel cover. Returns null if the browser can't read it. */
-export function videoFrame(file: File): Promise<File | null> {
+/** The picture to show for a post in grids and lists: the cover for a Reel, or for a carousel that starts with a video. */
+export function postThumb(p: { format: string; image_url: string; cover_url?: string | null }): string {
+  if (p.cover_url && (p.format === "Reel" || isPlayableVideo(p.image_url))) return p.cover_url;
+  return p.image_url;
+}
+
+/** Grab a still from a video (a file, or a link to an uploaded video), about 1 second in. Returns null if the browser can't read it. */
+export function videoFrame(source: File | string): Promise<File | null> {
   return new Promise(resolve => {
-    const url = URL.createObjectURL(file);
+    const isFile = typeof source !== "string";
+    const url = isFile ? URL.createObjectURL(source) : source;
     const v = document.createElement("video");
     let done = false;
-    const finish = (f: File | null) => { if (done) return; done = true; URL.revokeObjectURL(url); resolve(f); };
+    const finish = (f: File | null) => { if (done) return; done = true; if (isFile) URL.revokeObjectURL(url); resolve(f); };
+    if (!isFile) v.crossOrigin = "anonymous";
     v.muted = true; v.playsInline = true; v.preload = "auto"; v.src = url;
     v.onloadedmetadata = () => { v.currentTime = Math.min(1, (v.duration || 2) / 2); };
     v.onseeked = () => {

@@ -9,7 +9,7 @@ import {
 import { SortableContext, rectSortingStrategy, useSortable, arrayMove, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { Inbox, ImagePlus } from "lucide-react";
-import { dominantColor } from "@/lib/media";
+import { dominantColor, postThumb } from "@/lib/media";
 
 export type FeedPost = {
   id: string; title: string; image_url: string; publish_date: string | null; format: string;
@@ -18,7 +18,7 @@ export type FeedPost = {
 export type Profile = { title: string; subtitle?: string | null; avatar_url?: string | null; instagram_handle?: string | null; website?: string | null; highlights?: string[] | null };
 
 /** The picture Instagram shows in the grid: Reel cover if set, else the first image. */
-export const thumbOf = (p: FeedPost) => (p.format === "Reel" && p.cover_url) ? p.cover_url : p.image_url;
+export const thumbOf = (p: FeedPost) => postThumb(p);
 export const framing = (p: FeedPost) => `${p.crop_x ?? 50}% ${p.crop_y ?? 50}%`;
 
 function TileContent({ post }: { post: FeedPost }) {

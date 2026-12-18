@@ -26,6 +26,9 @@ async function callApi(path: string, body: object) {
   return out;
 }
 const formats = ["Post", "Reel", "Carousel", "Story", "Flyer"];
+type Slide = { url: string; file?: File };
+/** A slide is a video when it's a video file just chosen, or a link to an uploaded video. */
+const isVideoSlide = (s?: Slide) => !!s && (s.file ? s.file.type.startsWith("video/") : isPlayableVideo(s.url));
 const pillars = ["Product", "Lifestyle", "Promotion", "Brand Awareness", "Community"];
 
 /* ---------- Framing: drag the photo inside the 3:4 grid frame ---------- */
@@ -114,13 +117,15 @@ export default function PostEditor({ post, preset, locations = [], isApprover, i
   });
   const [onGrid, setOnGrid] = useState(post ? post.on_grid !== false : true);
   const [crop, setCrop] = useState({ x: post?.crop_x ?? 50, y: post?.crop_y ?? 50 });
-  const [images, setImages] = useState<{ url: string; file?: File }[]>(() =>
+  const [images, setImages] = useState<Slide[]>(() =>
     post ? [post.image_url, ...(post.extra_images || [])].filter(Boolean).map(url => ({ url })) : []);
   const [cover, setCover] = useState<{ url: string; file?: File } | null>(post?.cover_url ? { url: post.cover_url } : null);
   // Reel video: either an uploaded file (plays right in the app) or a link (Drive, Dropbox…)
   const [video, setVideo] = useState<{ url: string; file?: File } | null>(isPlayableVideo(post?.video_url) ? { url: post!.video_url! } : null);
   const [videoUrl, setVideoUrl] = useState(isPlayableVideo(post?.video_url) ? "" : (post?.video_url || ""));
   const [slide, setSlide] = useState(0);
+  // A still picture of each video slide (for the thumbnails and the grid framing)
+  const [stills, setStills] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [snippetMenu, setSnippetMenu] = useState<"caption" | "hashtags" | null>(null);
@@ -156,10 +161,19 @@ export default function PostEditor({ post, preset, locations = [], isApprover, i
   }
 
   useEffect(() => () => { images.forEach(i => i.file && URL.revokeObjectURL(i.url)); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    images.filter(s => isVideoSlide(s) && !(s.url in stills)).forEach(s => {
+      setStills(m => ({ ...m, [s.url]: "" }));
+      void videoFrame(s.file || s.url).then(f => { if (f) setStills(m => ({ ...m, [s.url]: URL.createObjectURL(f) })); });
+    });
+  }, [images]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const hashtagCount = (form.caption.match(/(^|\s)#[\p{L}\p{N}_]+/gu) || []).length;
   const isStory = form.format === "Story";
-  const frameSrc = isStory ? "" : ((form.format === "Reel" && cover?.url) || images[0]?.url || "");
+  const firstSlide = images[0];
+  const frameSrc = isStory ? "" : ((form.format === "Reel" && cover?.url) || (isVideoSlide(firstSlide) ? stills[firstSlide.url] : firstSlide?.url) || "");
+  // Carousels (and posts that will become one) can mix photos and videos; Reels and Stories take photos here.
+  const slidesTakeVideo = form.format !== "Reel" && form.format !== "Story";
 
   async function chooseVideo(file: File) {
     setVideo(cur => { if (cur?.file) URL.revokeObjectURL(cur.url); return { url: URL.createObjectURL(file), file }; });
@@ -169,9 +183,12 @@ export default function PostEditor({ post, preset, locations = [], isApprover, i
   }
   function addImages(files: FileList | null) {
     if (!files) return;
-    const vid = Array.from(files).find(f => f.type.startsWith("video/"));
-    if (vid) void chooseVideo(vid);
-    const added = Array.from(files).filter(f => f.type.startsWith("image/")).map(file => ({ url: URL.createObjectURL(file), file }));
+    const all = Array.from(files);
+    const vids = all.filter(f => f.type.startsWith("video/"));
+    // One video on its own (and not already a carousel) is a Reel; otherwise videos become carousel slides.
+    const videosAsSlides = slidesTakeVideo && (form.format === "Carousel" || images.length > 0 || all.length > 1);
+    if (vids.length && !videosAsSlides) void chooseVideo(vids[0]);
+    const added = all.filter(f => f.type.startsWith("image/") || (videosAsSlides && f.type.startsWith("video/"))).map(file => ({ url: URL.createObjectURL(file), file }));
     setImages(list => [...list, ...added].slice(0, 10));
     if (added.length + images.length > 1 && form.format === "Post") setForm(f => ({ ...f, format: "Carousel" }));
   }
@@ -210,6 +227,7 @@ export default function PostEditor({ post, preset, locations = [], isApprover, i
     // "Save & send back for approval" (a post that came back with changes requested)
     const resubmit = (e.nativeEvent as SubmitEvent).submitter?.getAttribute("data-resubmit") === "1";
     const reelHasMedia = form.format === "Reel" && (!!cover || !!video);
+    if (images.some(isVideoSlide) && form.format !== "Carousel") { setError("Videos inside the slides only work in a Carousel. Change the format to Carousel, or remove the video from the slides."); return; }
     if ((onGrid || isStory) && images.length === 0 && !reelHasMedia) { setError("Add at least one image or a video, or switch to “Save as draft”."); return; }
     if (form.caption.length > CAPTION_LIMIT) { setError(`Instagram captions can have up to ${CAPTION_LIMIT} characters.`); return; }
     setBusy(true); setError("");
@@ -218,6 +236,12 @@ export default function PostEditor({ post, preset, locations = [], isApprover, i
       for (const img of images) urls.push(img.file ? await uploadImage(img.file, userId) : img.url);
       let cover_url: string | null = null;
       if (form.format === "Reel" && cover) cover_url = cover.file ? await uploadImage(cover.file, userId) : cover.url;
+      else if (form.format !== "Reel" && isVideoSlide(images[0])) {
+        // The carousel starts with a video: save a still of it so the grid and lists have a picture to show.
+        const first = images[0];
+        if (!first.file && post?.cover_url && post.image_url === first.url) cover_url = post.cover_url;
+        else { const still = await videoFrame(first.file || first.url); if (still) cover_url = await uploadImage(still, userId); }
+      }
       const link = videoUrl.trim();
       let video_url = form.format === "Reel" && link ? (/^https?:\/\//i.test(link) ? link : "https://" + link) : null;
       if (form.format === "Reel" && video) video_url = video.file ? await uploadVideo(video.file, userId) : video.url;
@@ -258,7 +282,8 @@ export default function PostEditor({ post, preset, locations = [], isApprover, i
         {images.length > 0 && (
           <div className="mediaBlock">
             <div className={"carousel" + (isStory ? " story" : "")}>
-              <img src={images[Math.min(slide, images.length - 1)]?.url} alt="" />
+              {(() => { const cur = images[Math.min(slide, images.length - 1)];
+                return isVideoSlide(cur) ? <video key={cur.url} src={cur.url} poster={stills[cur.url] || undefined} controls playsInline preload="metadata" /> : <img src={cur?.url} alt="" />; })()}
               {images.length > 1 && <>
                 <button type="button" className="carNav left" aria-label="Previous image" onClick={() => setSlide(s => Math.max(0, s - 1))}><ChevronLeft size={16} /></button>
                 <button type="button" className="carNav right" aria-label="Next image" onClick={() => setSlide(s => Math.min(images.length - 1, s + 1))}><ChevronRight size={16} /></button>
@@ -267,7 +292,9 @@ export default function PostEditor({ post, preset, locations = [], isApprover, i
             </div>
             {!readOnly && <div className="thumbRow">
               {images.map((img, i) => <div key={img.url} className={"thumb" + (i === slide ? " on" : "")}>
-                <img src={img.url} alt="" onClick={() => setSlide(i)} />
+                {isVideoSlide(img)
+                  ? <>{stills[img.url] ? <img src={stills[img.url]} alt="" onClick={() => setSlide(i)} /> : <video src={img.url} muted playsInline preload="metadata" onClick={() => setSlide(i)} />}<span className="thumbPlay"><Play size={10} fill="currentColor" /></span></>
+                  : <img src={img.url} alt="" onClick={() => setSlide(i)} />}
                 <div className="thumbTools">
                   {i > 0 && <button type="button" aria-label="Move left" onClick={() => moveImage(i, -1)}><ChevronLeft size={12} /></button>}
                   <button type="button" aria-label="Remove image" onClick={() => { setImages(l => l.filter((_, j) => j !== i)); setSlide(0); }}><X size={12} /></button>
@@ -275,12 +302,12 @@ export default function PostEditor({ post, preset, locations = [], isApprover, i
                 </div>
                 {i === 0 && <small>Cover</small>}
               </div>)}
-              {images.length < 10 && <label className="thumb addThumb"><Plus size={18} /><input type="file" accept="image/*" multiple onChange={e => addImages(e.target.files)} /></label>}
+              {images.length < 10 && <label className="thumb addThumb"><Plus size={18} /><input type="file" accept={slidesTakeVideo ? "image/*,video/*" : "image/*"} multiple onChange={e => addImages(e.target.files)} /></label>}
             </div>}
           </div>
         )}
         {!readOnly && images.length === 0 && (
-          <label className="uploadBox"><Upload size={22} /><b>Choose images or a video</b><small>One image for a post, up to 10 for a carousel, or a video for a Reel · JPG, PNG, WebP, MP4 or MOV</small>
+          <label className="uploadBox"><Upload size={22} /><b>Choose images or a video</b><small>One image for a post, up to 10 photos or videos for a carousel, or one video for a Reel · JPG, PNG, WebP, MP4 or MOV</small>
             <input type="file" accept="image/*,video/*" multiple onChange={e => addImages(e.target.files)} /></label>
         )}
 
