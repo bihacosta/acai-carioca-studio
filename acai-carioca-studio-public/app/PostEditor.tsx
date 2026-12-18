@@ -57,7 +57,7 @@ function CropEditor({ src, x, y, onChange, disabled }: { src: string; x: number;
 }
 
 /* ---------- Comments ---------- */
-function Comments({ postId, workspaceId, userId }: { postId: string; workspaceId: string; userId: string }) {
+function Comments({ postId, workspaceId, userId, canWrite = true }: { postId: string; workspaceId: string; userId: string; canWrite?: boolean }) {
   const [items, setItems] = useState<Comment[]>([]);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -83,7 +83,7 @@ function Comments({ postId, workspaceId, userId }: { postId: string; workspaceId
   return (
     <section className="commentsBlock">
       <div className="blockHead"><MessageSquare size={15} /><b>Comments</b><span>{items.length}</span></div>
-      {items.length === 0 && <p className="muted">No comments yet. Ask a question or leave a note for the team.</p>}
+      {items.length === 0 && <p className="muted">{canWrite ? "No comments yet. Ask a question or leave a note for the team." : "No comments yet."}</p>}
       <ul className="commentList">
         {items.map(c => <li key={c.id} className={c.author_id === userId ? "mine" : ""}>
           <span className="avatar small">{c.author_email?.[0]?.toUpperCase() || "?"}</span>
@@ -91,19 +91,19 @@ function Comments({ postId, workspaceId, userId }: { postId: string; workspaceId
           {c.author_id === userId && <button type="button" className="taskDelete" aria-label="Delete comment" onClick={() => remove(c)}><Trash2 size={13} /></button>}
         </li>)}
       </ul>
-      <div className="commentInput">
+      {canWrite && <div className="commentInput">
         <textarea rows={1} value={text} maxLength={2000} placeholder="Write a comment…" onChange={e => setText(e.target.value)}
           onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); add(); } }} />
         <button type="button" className="primary roundIcon" aria-label="Send comment" disabled={busy || !text.trim()} onClick={add}><Send size={15} /></button>
-      </div>
+      </div>}
       {error && <p className="notice">{error}</p>}
     </section>
   );
 }
 
 /* ---------- Editor ---------- */
-export default function PostEditor({ post, preset, locations = [], isApprover, workspaceId, userId, snippets, statusOptions, onClose, onSaved, onSnippetsChanged, onOpenApprovals }: {
-  post: EditorPost | null; locations?: string[]; preset?: { format?: string; date?: string }; isApprover: boolean; workspaceId: string; userId: string; snippets: Snippet[];
+export default function PostEditor({ post, preset, locations = [], isApprover, isViewer = false, workspaceId, userId, snippets, statusOptions, onClose, onSaved, onSnippetsChanged, onOpenApprovals }: {
+  post: EditorPost | null; locations?: string[]; preset?: { format?: string; date?: string }; isApprover: boolean; isViewer?: boolean; workspaceId: string; userId: string; snippets: Snippet[];
   statusOptions: (current: string) => string[]; onClose: () => void; onSaved: (message: string) => void;
   onSnippetsChanged: () => void; onOpenApprovals: () => void;
 }) {
@@ -125,7 +125,7 @@ export default function PostEditor({ post, preset, locations = [], isApprover, w
   const [error, setError] = useState("");
   const [snippetMenu, setSnippetMenu] = useState<"caption" | "hashtags" | null>(null);
   const captionRef = useRef<HTMLTextAreaElement>(null);
-  const readOnly = isApprover;
+  const readOnly = isApprover || isViewer;
   const [igUser, setIgUser] = useState<string | null>(null);
   const [publishing, setPublishing] = useState("");
   const [confirmPublish, setConfirmPublish] = useState(false);
@@ -360,13 +360,13 @@ export default function PostEditor({ post, preset, locations = [], isApprover, w
           </div>}
         </fieldset>
 
-        {post && <Comments postId={post.id} workspaceId={workspaceId} userId={userId} />}
+        {post && <Comments postId={post.id} workspaceId={workspaceId} userId={userId} canWrite={!isViewer} />}
 
         {error && <p className="notice">{error}</p>}
         <div className="modalActions">
           {readOnly ? <>
             <button type="button" className="secondary" onClick={onClose}>Close</button>
-            {post?.status === "Awaiting approval" && <button type="button" className="primary" onClick={onOpenApprovals}>Review in Approvals</button>}
+            {isApprover && post?.status === "Awaiting approval" && <button type="button" className="primary" onClick={onOpenApprovals}>Review in Approvals</button>}
           </> : <>
             {canPublish && <button type="button" className="secondary igPublish" disabled={busy || !!publishing} onClick={publish}
               title={`Publishes the saved version of this post on @${igUser}`}>
